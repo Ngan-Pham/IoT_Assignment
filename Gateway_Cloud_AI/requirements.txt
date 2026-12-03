@@ -1,0 +1,7 @@
+paho-mqtt
+pyserial
+scikit-learn
+numpy
+streamlit
+google-genai
+python-dotenv

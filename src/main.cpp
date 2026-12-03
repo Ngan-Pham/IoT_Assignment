@@ -10,11 +10,11 @@
 // ============================================================================
 // 1. CÔNG TẮC DÀNH CHO BO RELAY (ESP32-C3):
 #define MODE_STANDALONE_RELAY_TEST  0   // 1: Chế độ tự động test 4 Relay nhảy tuần tự & qua Serial
-#define MODE_BLE_RELAY_SERVER       0   // 1: Bật Bluetooth (BLE Server) trên bo Relay chờ nhận lệnh từ xa
+#define MODE_BLE_RELAY_SERVER       1   // 1: Bật Bluetooth (BLE Server) trên bo Relay chờ nhận lệnh từ xa
 
 // 2. CÔNG TẮC DÀNH CHO BO YOLO:UNO (ESP32-S3):
-#define MODE_BLE_HUB_CLIENT         1   // 1: Bật Bluetooth (BLE Client) trên Yolo:UNO để quét & gửi lệnh sang Relay
-#define MODE_WEB_SERVER             1   // 1: Bật Web Server WiFi điều khiển 4 Relay & xem số liệu
+#define MODE_BLE_HUB_CLIENT         0   // 1: Bật Bluetooth (BLE Client) trên Yolo:UNO để quét & gửi lệnh sang Relay
+#define MODE_WEB_SERVER             0   // 1: Bật Web Server WiFi điều khiển 4 Relay & xem số liệu
 #define MODE_TEMP_HUMI_SENSOR       0   // 1: Bật đọc cảm biến nhiệt ẩm DHT20
 
 // Đèn NeoPixel RGB chỉ có trên bo Yolo:UNO (ESP32-S3)

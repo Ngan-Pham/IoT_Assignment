@@ -1,0 +1,6 @@
+.env
+__pycache__/
+latest_state.json
+history.csv
+events.jsonl
+commands/
