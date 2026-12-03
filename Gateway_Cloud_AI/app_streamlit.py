@@ -217,6 +217,7 @@ def load_state():
         "temperature": 29.0,
         "humidity": 65.0,
         "temp_predicted": 30.2,
+        "hum_predicted": 63.5,
         "vpd": 1.40,
         "vpd_predicted": 1.52,
         "relays": {"fan": False, "mist": False},
@@ -396,6 +397,8 @@ def render_dashboard():
 
     # readings
     d_t = s["temp_predicted"] - s["temperature"]
+    hum_pred = s.get("hum_predicted", s["humidity"])
+    d_h = hum_pred - s["humidity"]
     d_v = s["vpd_predicted"] - s["vpd"]
     st.markdown('<div class="gh-h">Readings</div>', unsafe_allow_html=True)
     st.markdown(
@@ -409,7 +412,7 @@ def render_dashboard():
           <div class="reading">
             <div class="r-label">Relative humidity</div>
             <div class="r-value">{s['humidity']}<span>%</span></div>
-            <div class="r-fc">Measured, not forecast</div>
+            <div class="r-fc">In 1 hour <b>{hum_pred} %</b> ({d_h:+.1f})</div>
           </div>
           <div class="reading">
             <div class="r-label">Vapor pressure deficit</div>
@@ -523,7 +526,7 @@ def build_context():
         "You are an agronomist for a smart greenhouse microclimate station.",
         "Current telemetry:",
         f"- Temperature: {s['temperature']} °C (1-hour forecast: {s['temp_predicted']} °C)",
-        f"- Relative humidity: {s['humidity']} %",
+        f"- Relative humidity: {s['humidity']} % (1-hour forecast: {s.get('hum_predicted', s['humidity'])} %)",
         f"- VPD: {s['vpd']} kPa (forecast: {s['vpd_predicted']} kPa)",
         f"- Circulation fan: {fan}; misting pump: {mist}",
     ]
