@@ -3,6 +3,8 @@
 float glob_temperature = 0;
 float glob_humidity = 0;
 bool glob_relay_state = false;
+String glob_tinyml_label = "Normal";
+float glob_tinyml_conf = 1.0f;
 
 const uint8_t RELAY_PINS[NUM_RELAYS] = {RELAY1_PIN, RELAY2_PIN, RELAY3_PIN, RELAY4_PIN};
 bool glob_relay_states[NUM_RELAYS] = {false, false, false, false};
