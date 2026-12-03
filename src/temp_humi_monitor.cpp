@@ -1,45 +1,33 @@
 #include "temp_humi_monitor.h"
-DHT20 dht20;
-LiquidCrystal_I2C lcd(33,16,2);
 
+DHT20 dht20;
 
 void temp_humi_monitor(void *pvParameters){
-
+    // Khởi động I2C trên bo Yolo:UNO (SDA = GPIO 11, SCL = GPIO 12)
     Wire.begin(11, 12);
-    Serial.begin(115200);
     dht20.begin();
 
     while (1){
-        /* code */
-        
-        dht20.read();
-        // Reading temperature in Celsius
+        int status = dht20.read();
         float temperature = dht20.getTemperature();
-        // Reading humidity
         float humidity = dht20.getHumidity();
 
-        
+        // Kiểm tra dữ liệu cảm biến
+        if (status != DHT20_OK || isnan(temperature) || isnan(humidity)) {
+            Serial.println("[Sensor] Loi doc cam bien DHT20!");
+        } else {
+            // Cập nhật biến toàn cục để Web Server đọc
+            glob_temperature = temperature;
+            glob_humidity = humidity;
 
-        // Check if any reads failed and exit early
-        if (isnan(temperature) || isnan(humidity)) {
-            Serial.println("Failed to read from DHT sensor!");
-            temperature = humidity =  -1;
-            //return;
+            // In log ra Serial Monitor
+            Serial.print("[Sensor] Nhiet do: ");
+            Serial.print(temperature, 1);
+            Serial.print(" °C | Do am: ");
+            Serial.print(humidity, 1);
+            Serial.println(" %");
         }
 
-        //Update global variables for temperature and humidity
-        glob_temperature = temperature;
-        glob_humidity = humidity;
-
-        // Print the results
-        
-        Serial.print("Humidity: ");
-        Serial.print(humidity);
-        Serial.print("%  Temperature: ");
-        Serial.print(temperature);
-        Serial.println("°C");
-        
-        vTaskDelay(5000);
+        vTaskDelay(pdMS_TO_TICKS(2000)); // Cập nhật mỗi 2 giây
     }
-    
 }
