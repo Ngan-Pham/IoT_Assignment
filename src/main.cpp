@@ -9,40 +9,53 @@
 #include "ota_task.h"
 
 // ============================================================================
-// BẢNG CÔNG TẮC CHỌN TÍNH NĂNG (DỄ DÀNG BẬT = 1 / TẮT = 0 THEO Ý MUỐN)
+// CHỌN MẠCH NẠP CODE (TỰ ĐỘNG THEO ENV TRONG platformio.ini)
+// - Chọn env [yolo_uno]       -> tự bật TARGET_BOARD_YOLO_UNO
+// - Chọn env [esp32-c3-relay] -> tự bật TARGET_BOARD_RELAY_4CH
+// - Chọn env [esp32-relay]    -> tự bật TARGET_BOARD_RELAY_4CH
 // ============================================================================
-// 1. CÔNG TẮC DÀNH CHO BO RELAY (ESP32-C3):
-#define MODE_STANDALONE_RELAY_TEST  0   // 1: Chế độ tự động test 4 Relay nhảy tuần tự & qua Serial
-#define MODE_BLE_RELAY_SERVER       1   // 1: Bật Bluetooth (BLE Server) trên bo Relay chờ nhận lệnh từ xa
+#if !defined(TARGET_BOARD_YOLO_UNO) && !defined(TARGET_BOARD_RELAY_4CH)
+  #define TARGET_BOARD_YOLO_UNO
+#endif
 
-// 2. CÔNG TẮC DÀNH CHO BO YOLO:UNO #1 HUB (ESP32-S3):
-#define MODE_BLE_HUB_CLIENT         0   // 1: Bật Bluetooth (BLE Client) trên Yolo:UNO để quét & gửi lệnh sang Relay
-#define MODE_WEB_SERVER             0   // 1: Bật Web Server WiFi điều khiển 4 Relay & xem số liệu (T07)
-#define MODE_TEMP_HUMI_SENSOR       0   // 1: Bật đọc cảm biến nhiệt ẩm DHT20
-#define MODE_TINYML_CLASSIFIER      0   // 1: Bật suy luận TinyML phân loại vi khí hậu (T04, T05)
-#define MODE_SERIAL_GATEWAY         0   // 1: Gửi JSON qua USB Serial cho gateway.py & nhận lệnh RPC (Task B3)
+// ============================================================================
+// TÍNH NĂNG TRÊN MẠCH 1 - YOLO:UNO (ESP32-S3)
+// ============================================================================
+#ifdef TARGET_BOARD_YOLO_UNO
+  #define RUN_TEMP_HUMI_SENSOR      // Đọc cảm biến nhiệt ẩm DHT20 (I2C GPIO 11, 12)
+  #define RUN_TINYML_CLASSIFIER     // Suy luận TinyML phân loại trạng thái vi khí hậu (T04, T05)
+  #define RUN_BLE_HUB_CLIENT        // Quét & gửi lệnh điều khiển qua BLE sang bo Relay (T03)
+  #define RUN_WEB_SERVER            // Phát Wi-Fi AP & Web Greenhouse Gateway tại 192.168.4.1 (T07)
+  #define RUN_SERIAL_GATEWAY        // Gửi JSON qua USB Serial cho gateway.py lên CoreIOT & nhận RPC (T08)
+  // #define RUN_OTA_UPDATE         // Bật khi nạp riêng cho YoloUNO #5 để nhận OTA từ CoreIOT (T14)
+#endif
 
-// 3. CÔNG TẮC DÀNH CHO BO YOLO:UNO #5 (NẠP OTA QUA COREIOT - T14):
-#define MODE_OTA_UPDATE             0   // 1: Bật kết nối Wi-Fi + CoreIOT nhận cập nhật OTA (T14)
+// ============================================================================
+// TÍNH NĂNG TRÊN MẠCH 2 - BO RELAY 4 KÊNH (ESP32-C3 / QSZNTEC)
+// ============================================================================
+#ifdef TARGET_BOARD_RELAY_4CH
+  #define RUN_BLE_RELAY_SERVER      // Chạy BLE Server chờ nhận lệnh đóng/ngắt 4 Relay từ Yolo:UNO Hub
+  // #define RUN_RELAY_SELF_TEST    // Chỉ bật nếu muốn test Relay tự động đóng/ngắt tuần tự qua Serial
+#endif
 
 // Đèn NeoPixel RGB chỉ có trên bo Yolo:UNO (ESP32-S3)
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
 #include <Adafruit_NeoPixel.h>
 #define NEO_PIN 45
-#define LED_COUNT 1 
+#define LED_COUNT 1
 
-void neo_blinky(void *pvParameters){
+void neo_blinky(void *pvParameters) {
     Adafruit_NeoPixel strip(LED_COUNT, NEO_PIN, NEO_GRB + NEO_KHZ800);
     strip.begin();
     strip.clear();
     strip.show();
 
-    while(1) {                          
-        strip.setPixelColor(0, strip.Color(0, 100, 0)); // Xanh lá: Hoạt động bình thường
+    while (1) {
+        strip.setPixelColor(0, strip.Color(0, 100, 0));
         strip.show();
         vTaskDelay(pdMS_TO_TICKS(1000));
 
-        strip.setPixelColor(0, strip.Color(0, 0, 0));   // Tắt
+        strip.setPixelColor(0, strip.Color(0, 0, 0));
         strip.show();
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
@@ -56,46 +69,46 @@ void setup() {
   Serial.println("     HỆ THỐNG VI KHÍ HẬU NHÀ KÍNH THÔNG MINH IOT       ");
   Serial.println("=======================================================");
 
-  // 1. Luôn khởi tạo 4 chân Relay an toàn (GPIO 4, 5, 6, 7)
+  // Khởi tạo an toàn 4 chân Relay (GPIO 4, 5, 6, 7)
   initRelays();
 
-  // 2. Chớp đèn LED trên bo Yolo:UNO (nếu nạp vào ESP32-S3)
-  #if defined(CONFIG_IDF_TARGET_ESP32S3)
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
   xTaskCreate(neo_blinky, "NEO Control", 2048, NULL, 1, NULL);
-  #endif
+#endif
 
-  // 3. Khởi tạo các Task FreeRTOS theo công tắc bật/tắt ở trên:
-  #if MODE_STANDALONE_RELAY_TEST
-  xTaskCreate(relay_test_task, "Relay Test Task", 4096, NULL, 2, NULL);
-  #endif
-
-  #if MODE_BLE_RELAY_SERVER
-  xTaskCreate(ble_relay_server_task, "BLE Relay Server", 4096, NULL, 2, NULL);
-  #endif
-
-  #if MODE_BLE_HUB_CLIENT
-  xTaskCreate(ble_hub_client_task, "BLE Hub Client", 4096, NULL, 2, NULL);
-  #endif
-
-  #if MODE_TEMP_HUMI_SENSOR
+  // ---------------- MẠCH 1: YOLO:UNO HUB ----------------
+#ifdef RUN_TEMP_HUMI_SENSOR
   xTaskCreate(temp_humi_monitor, "TEMP and HUMI", 4096, NULL, 2, NULL);
-  #endif
+#endif
 
-  #if MODE_WEB_SERVER
-  xTaskCreate(web_server_task, "Web Server", 4096, NULL, 2, NULL);
-  #endif
-
-  #if MODE_TINYML_CLASSIFIER
+#ifdef RUN_TINYML_CLASSIFIER
   xTaskCreate(tinyml_task, "TinyML Task", 4096, NULL, 2, NULL);
-  #endif
+#endif
 
-  #if MODE_SERIAL_GATEWAY
+#ifdef RUN_BLE_HUB_CLIENT
+  xTaskCreate(ble_hub_client_task, "BLE Hub Client", 4096, NULL, 2, NULL);
+#endif
+
+#ifdef RUN_WEB_SERVER
+  xTaskCreate(web_server_task, "Web Server", 4096, NULL, 2, NULL);
+#endif
+
+#ifdef RUN_SERIAL_GATEWAY
   xTaskCreate(serial_gateway_task, "Serial Gateway", 4096, NULL, 2, NULL);
-  #endif
+#endif
 
-  #if MODE_OTA_UPDATE
+#ifdef RUN_OTA_UPDATE
   xTaskCreate(ota_task, "CoreIOT OTA", 6144, NULL, 2, NULL);
-  #endif
+#endif
+
+  // ---------------- MẠCH 2: BO RELAY 4 KÊNH ----------------
+#ifdef RUN_BLE_RELAY_SERVER
+  xTaskCreate(ble_relay_server_task, "BLE Relay Server", 4096, NULL, 2, NULL);
+#endif
+
+#ifdef RUN_RELAY_SELF_TEST
+  xTaskCreate(relay_test_task, "Relay Test Task", 4096, NULL, 2, NULL);
+#endif
 }
 
 void loop() {
