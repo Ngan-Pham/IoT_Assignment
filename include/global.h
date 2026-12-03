@@ -30,10 +30,12 @@
 extern const uint8_t RELAY_PINS[NUM_RELAYS];
 extern bool glob_relay_states[NUM_RELAYS];
 
-// Biến toàn cục cảm biến & tương thích cũ
+// Biến toàn cục cảm biến, TinyML & tương thích cũ
 extern float glob_temperature;
 extern float glob_humidity;
 extern bool glob_relay_state; // Đồng bộ với Relay 1
+extern String glob_tinyml_label;
+extern float glob_tinyml_conf;
 
 // Các hàm điều khiển Relay dùng chung
 void initRelays();
