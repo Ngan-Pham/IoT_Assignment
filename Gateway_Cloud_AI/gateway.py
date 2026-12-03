@@ -12,8 +12,8 @@ COREIOT_HOST = "app.coreiot.io"
 COREIOT_PORT = 1883
 ACCESS_TOKEN = "32LLgKexAi6hzZ8wm1ON"
 
-MOCK_SERIAL = True       # Đổi thành False khi cắm cáp USB thật với YoloUNO #1
-SERIAL_PORT = "COM3"     # Kiểm tra cổng COM trong Device Manager của Windows
+MOCK_SERIAL = False       # Đổi thành False khi cắm cáp USB thật với YoloUNO #1
+SERIAL_PORT = "COM16"     # Kiểm tra cổng COM trong Device Manager của Windows
 BAUD_RATE = 115200
 
 STATE_FILE = "latest_state.json"   # trạng thái mới nhất cho Streamlit
@@ -38,7 +38,7 @@ zone_candidate_count = 0
 forecast_alert_active = False
 
 HISTORY_FIELDS = ["time", "temperature", "humidity", "temp_predicted",
-                  "vpd", "vpd_predicted", "fan", "mist"]
+                  "hum_predicted", "vpd", "vpd_predicted", "fan", "mist"]
 
 
 # ================= GHI FILE CHO STREAMLIT =================
@@ -78,7 +78,7 @@ def append_history(t: dict):
         w.writerow([
             time.strftime("%Y-%m-%d %H:%M:%S"),
             t["temperature"], t["humidity"], t["temp_predicted"],
-            t["vpd"], t["vpd_predicted"], t["fan_status"], t["mist_status"],
+            t["hum_predicted"], t["vpd"], t["vpd_predicted"], t["fan_status"], t["mist_status"],
         ])
 
 def log_event(kind: str, message: str):
@@ -244,13 +244,15 @@ def main():
 
                 # Chạy AI dự báo & tính VPD
                 temp_pred = forecaster.predict_next_hour(temp)
+                hum_pred = forecaster.predict_next_hour_humidity(hum)
                 vpd = forecaster.calculate_vpd(temp, hum)
-                vpd_pred = forecaster.calculate_vpd(temp_pred, hum)
+                vpd_pred = forecaster.calculate_vpd(temp_pred, hum_pred)
 
                 telemetry = {
                     "temperature": temp,
                     "humidity": hum,
                     "temp_predicted": temp_pred,
+                    "hum_predicted": hum_pred,
                     "vpd": vpd,
                     "vpd_predicted": vpd_pred,
                     "fan_status": int(relay_states["fan"]),
@@ -261,7 +263,7 @@ def main():
                 save_local_state(telemetry)
                 append_history(telemetry)
                 track_vpd_events(vpd, vpd_pred)
-                print(f"[Telemetry] T={temp}°C -> T_1h={temp_pred}°C | H={hum}% | VPD={vpd} kPa")
+                print(f"[Telemetry] T={temp}°C -> T_1h={temp_pred}°C | H={hum}% -> H_1h={hum_pred}% | VPD={vpd} kPa")
 
             # Chờ ~3 giây, nhưng kiểm tra lệnh từ giao diện mỗi 0.5 giây cho kịp phản hồi
             for _ in range(6):
