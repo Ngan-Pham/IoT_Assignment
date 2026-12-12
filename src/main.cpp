@@ -7,6 +7,7 @@
 #include "serial_gateway_task.h"
 #include "tinyml_task.h"
 #include "ota_task.h"
+#include "espnow_task.h"
 
 // ============================================================================
 // CHỌN MẠCH NẠP CODE (TỰ ĐỘNG THEO ENV TRONG platformio.ini)
@@ -27,6 +28,7 @@
   #define RUN_BLE_HUB_CLIENT        // Quét & gửi lệnh điều khiển qua BLE sang bo Relay (T03)
   #define RUN_WEB_SERVER            // Phát Wi-Fi AP & Web Greenhouse Gateway tại 192.168.4.1 (T07)
   #define RUN_SERIAL_GATEWAY        // Gửi JSON qua USB Serial cho gateway.py lên CoreIOT & nhận RPC (T08)
+  // #define RUN_ESPNOW_SENDER      // Bật nếu muốn gửi lệnh ESP-NOW sang bo Relay (T06)
   // #define RUN_OTA_UPDATE         // Bật khi nạp riêng cho YoloUNO #5 để nhận OTA từ CoreIOT (T14)
 #endif
 
@@ -35,6 +37,7 @@
 // ============================================================================
 #ifdef TARGET_BOARD_RELAY_4CH
   #define RUN_BLE_RELAY_SERVER      // Chạy BLE Server chờ nhận lệnh đóng/ngắt 4 Relay từ Yolo:UNO Hub
+  // #define RUN_ESPNOW_RECEIVER    // Bật nếu muốn nhận lệnh ESP-NOW từ Yolo:UNO (T06)
   // #define RUN_RELAY_SELF_TEST    // Chỉ bật nếu muốn test Relay tự động đóng/ngắt tuần tự qua Serial
 #endif
 
@@ -97,6 +100,10 @@ void setup() {
   xTaskCreate(serial_gateway_task, "Serial Gateway", 4096, NULL, 2, NULL);
 #endif
 
+#ifdef RUN_ESPNOW_SENDER
+  xTaskCreate(espnow_sender_task, "ESP-NOW Sender", 4096, NULL, 2, NULL);
+#endif
+
 #ifdef RUN_OTA_UPDATE
   xTaskCreate(ota_task, "CoreIOT OTA", 6144, NULL, 2, NULL);
 #endif
@@ -104,6 +111,10 @@ void setup() {
   // ---------------- MẠCH 2: BO RELAY 4 KÊNH ----------------
 #ifdef RUN_BLE_RELAY_SERVER
   xTaskCreate(ble_relay_server_task, "BLE Relay Server", 4096, NULL, 2, NULL);
+#endif
+
+#ifdef RUN_ESPNOW_RECEIVER
+  xTaskCreate(espnow_receiver_task, "ESP-NOW Receiver", 4096, NULL, 2, NULL);
 #endif
 
 #ifdef RUN_RELAY_SELF_TEST
