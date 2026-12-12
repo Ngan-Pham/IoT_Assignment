@@ -365,8 +365,11 @@ def render_dashboard():
     if auto or manual or force or "last_state" not in st.session_state:
         st.session_state.last_state = load_state()
     s = st.session_state.last_state
-    fan_on = s["relays"].get("fan", False)
-    mist_on = s["relays"].get("mist", False)
+    relays = s.get("relays", {})
+    fan_on = bool(relays.get("fan", False))
+    vent_on = bool(relays.get("vent", False))
+    shade_on = bool(relays.get("shade", False))
+    mist_on = bool(relays.get("mist", False))
 
     age = data_age_seconds(str(s["timestamp"]))
     stale = age is not None and age > 60
@@ -524,12 +527,42 @@ def render_dashboard():
                     st.rerun()
 
     st.markdown('<div class="gh-h">Actuators</div>', unsafe_allow_html=True)
-    st.markdown('<div class="gh-note">Manual switches go through the gateway to the relay board. '
+    st.markdown('<div class="gh-note">Manual switches go through the gateway to the 4-channel relay board. '
                 'CoreIOT rules can change the state again afterwards.</div>', unsafe_allow_html=True)
     with st.container(border=True):
-        act_row("fan", "Circulation fan", "Moves air across the canopy", fan_on)
+        act_row("fan", "Circulation fan (Relay 1)", "Moves air across the canopy", fan_on)
         st.markdown('<div class="hr"></div>', unsafe_allow_html=True)
-        act_row("mist", "Misting pump", "Pre-cooling before a heat peak", mist_on)
+        act_row("vent", "Exhaust / Vent fan (Relay 2)", "Removes excess heat and humidity", vent_on)
+        st.markdown('<div class="hr"></div>', unsafe_allow_html=True)
+        act_row("shade", "Sun shade screen (Relay 3)", "Blocks intense solar radiation", shade_on)
+        st.markdown('<div class="hr"></div>', unsafe_allow_html=True)
+        act_row("mist", "Misting pump (Relay 4)", "Pre-cooling before a heat peak", mist_on)
+        st.markdown('<div class="hr"></div>', unsafe_allow_html=True)
+        c_m_info, c_m_on, c_m_off = st.columns([2.3, 1.1, 1.1], vertical_alignment="center")
+        with c_m_info:
+            st.markdown('<div class="act-info"><div class="a-name">Master control (All 4 relays)</div>'
+                        '<div class="a-desc">Turn all channels on or off simultaneously</div></div>',
+                        unsafe_allow_html=True)
+        with c_m_on:
+            if st.button("Turn all on", key="ctl_all_on", use_container_width=True):
+                send_command("all", True)
+                st.session_state.force_reload = True
+                st.toast("All 4 relays: ON command sent to the gateway")
+                time.sleep(0.9)
+                if hasattr(st, "fragment"):
+                    st.rerun(scope="fragment")
+                else:
+                    st.rerun()
+        with c_m_off:
+            if st.button("Turn all off", key="ctl_all_off", use_container_width=True):
+                send_command("all", False)
+                st.session_state.force_reload = True
+                st.toast("All 4 relays: OFF command sent to the gateway")
+                time.sleep(0.9)
+                if hasattr(st, "fragment"):
+                    st.rerun(scope="fragment")
+                else:
+                    st.rerun()
 
 
 with left:
@@ -554,8 +587,11 @@ if "messages" not in st.session_state:
 
 def build_context():
     s = load_state()
-    fan = "ON" if s["relays"].get("fan") else "OFF"
-    mist = "ON" if s["relays"].get("mist") else "OFF"
+    relays = s.get("relays", {})
+    fan = "ON" if relays.get("fan") else "OFF"
+    vent = "ON" if relays.get("vent") else "OFF"
+    shade = "ON" if relays.get("shade") else "OFF"
+    mist = "ON" if relays.get("mist") else "OFF"
     sig_st = s.get("signal_status", "Stable")
     light_now = s.get("light_state", "Moderate_Sun")
     light_conf = float(s.get("light_conf", 0.0)) * 100.0
@@ -570,7 +606,7 @@ def build_context():
         f"- Edge TinyML Signal Status: {sig_st}",
         f"- Edge TinyML Virtual Light / Solar Radiation: {light_now} ({light_conf:.0f}% conf) -> 1-hour forecast: {light_pred}",
         f"- RuleChain Crop Risk Classification: {crop_risk}",
-        f"- Circulation fan: {fan}; misting pump: {mist}",
+        f"- Relays: Circulation fan={fan}, Exhaust/Vent fan={vent}, Sun shade screen={shade}, Misting pump={mist}",
     ]
     events = load_events(8)[::-1]  # oldest first
     if events:
