@@ -1,6 +1,7 @@
 #include "serial_gateway_task.h"
 #include "global.h"
 #include "ble_relay_task.h"
+#include "espnow_task.h"
 
 // Ánh xạ tên thiết bị từ gateway.py sang chỉ số Relay (0..3) và mã lệnh BLE
 static int mapDeviceToRelayIndex(const String &device) {
@@ -21,6 +22,9 @@ static void applyRelayCommand(int idx, bool state) {
         snprintf(bleCmd, sizeof(bleCmd), "%d_%s", idx + 1, state ? "ON" : "OFF");
         bleSendRelayCommand(bleCmd);
     }
+
+    // Đồng thời gửi tức thì qua ESP-NOW (nếu ESP-NOW Sender đang chạy)
+    espnowSendCurrentRelays(glob_temperature, glob_humidity);
 }
 
 // Trích xuất giá trị chuỗi cho khóa JSON đơn giản: "key": "value"
@@ -65,6 +69,7 @@ static void handleSerialLine(String line) {
             if (device == "all" && st >= 0) {
                 setAllRelays(st == 1);
                 if (isBleConnected()) bleSendRelayCommand(st == 1 ? "ALL_ON" : "ALL_OFF");
+                espnowSendCurrentRelays(glob_temperature, glob_humidity);
                 Serial.printf("[GatewayCmd] all -> %s\n", st ? "ON" : "OFF");
             } else {
                 int idx = mapDeviceToRelayIndex(device);
@@ -80,8 +85,8 @@ static void handleSerialLine(String line) {
     }
 
     // 2. Hỗ trợ lệnh text nhanh qua Serial Monitor (vd: 1_ON, 4_OFF, ALL_OFF)
-    if (line == "ALL_ON")       { setAllRelays(true);  if (isBleConnected()) bleSendRelayCommand("ALL_ON"); }
-    else if (line == "ALL_OFF") { setAllRelays(false); if (isBleConnected()) bleSendRelayCommand("ALL_OFF"); }
+    if (line == "ALL_ON")       { setAllRelays(true);  if (isBleConnected()) bleSendRelayCommand("ALL_ON");  espnowSendCurrentRelays(glob_temperature, glob_humidity); }
+    else if (line == "ALL_OFF") { setAllRelays(false); if (isBleConnected()) bleSendRelayCommand("ALL_OFF"); espnowSendCurrentRelays(glob_temperature, glob_humidity); }
     else if (line.length() >= 4 && line.charAt(1) == '_' && isDigit(line.charAt(0))) {
         int idx = (line.charAt(0) - '1');
         if (line.endsWith("_ON"))       applyRelayCommand(idx, true);

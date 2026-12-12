@@ -1,5 +1,6 @@
 #include "web_server_task.h"
 #include "ble_relay_task.h"
+#include "espnow_task.h"
 #include "global.h"
 #include <WiFi.h>
 #include <WebServer.h>
@@ -341,13 +342,17 @@ static void handleRelay() {
     bleSendRelayCommand(turnOn ? "1_ON" : "1_OFF");
   }
 
+  // Đồng bộ tức thì qua ESP-NOW sang bo 4-Relay
+  espnowSendCurrentRelays(glob_temperature, glob_humidity);
+
   handleData();
 }
 
 void web_server_task(void *pvParameters) {
   Serial.println("[Web Server] Dang khoi tao Access Point...");
-  WiFi.mode(WIFI_AP);
-  WiFi.softAP(ap_ssid, ap_pass);
+  // Bật WIFI_AP_STA trên Channel 1 để Web Server AP chạy song song với ESP-NOW
+  WiFi.mode(WIFI_AP_STA);
+  WiFi.softAP(ap_ssid, ap_pass, 1);
 
   IPAddress IP = WiFi.softAPIP();
   Serial.print("[Web Server] Access Point da bat! SSID: ");

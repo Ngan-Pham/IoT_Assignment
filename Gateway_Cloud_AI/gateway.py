@@ -13,7 +13,7 @@ COREIOT_PORT = 1883
 ACCESS_TOKEN = "32LLgKexAi6hzZ8wm1ON"
 
 MOCK_SERIAL = False       # Đổi thành False khi cắm cáp USB thật với YoloUNO #1
-SERIAL_PORT = "COM16"     # Kiểm tra cổng COM trong Device Manager của Windows
+SERIAL_PORT = "COM13"     # Kiểm tra cổng COM trong Device Manager của Windows
 BAUD_RATE = 115200
 
 STATE_FILE = "latest_state.json"   # trạng thái mới nhất cho Streamlit
@@ -243,11 +243,16 @@ def on_message(client, userdata, msg):
 
 def read_sensor_data() -> dict:
     """Đọc dữ liệu từ Serial thật hoặc giả lập khi chưa cắm mạch"""
-    if not MOCK_SERIAL and ser and ser.in_waiting > 0:
-        line = ser.readline().decode("utf-8", errors="ignore").strip()
-        if line.startswith("{") and line.endswith("}"):
-            return json.loads(line)
-        return None
+    if not MOCK_SERIAL and ser and ser.is_open:
+        latest_json = None
+        while ser.in_waiting > 0:
+            line = ser.readline().decode("utf-8", errors="ignore").strip()
+            if line.startswith("{") and line.endswith("}"):
+                try:
+                    latest_json = json.loads(line)
+                except json.JSONDecodeError:
+                    pass
+        return latest_json
     elif MOCK_SERIAL:
         # Giả lập dữ liệu dao động tự nhiên
         temp = round(random.uniform(27.5, 34.5), 1)

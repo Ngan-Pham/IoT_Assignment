@@ -26,7 +26,10 @@ static void onEspNowRecv(const esp_now_recv_info_t *recv_info, const uint8_t *in
                 pkt.relay_states[0], pkt.relay_states[1], pkt.relay_states[2], pkt.relay_states[3]);
 
   for (uint8_t i = 0; i < NUM_RELAYS; i++) {
-    setRelay(i, pkt.relay_states[i] != 0);
+    bool targetState = (pkt.relay_states[i] != 0);
+    if (glob_relay_states[i] != targetState) {
+      setRelay(i, targetState);
+    }
   }
 }
 
@@ -83,9 +86,11 @@ bool espnowSendCurrentRelays(float temp, float hum) {
 }
 
 void espnow_sender_task(void *pvParameters) {
-  vTaskDelay(pdMS_TO_TICKS(1000));
-  WiFi.mode(WIFI_STA);
-  WiFi.disconnect();
+  // Chờ Web Server khởi tạo SoftAP (Channel 1) trước để dùng chung chế độ WIFI_AP_STA
+  vTaskDelay(pdMS_TO_TICKS(1500));
+  if (WiFi.getMode() != WIFI_AP_STA) {
+    WiFi.mode(WIFI_AP_STA);
+  }
   esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);
 
   Serial.println("\n=======================================================");
@@ -103,6 +108,7 @@ void espnow_sender_task(void *pvParameters) {
   esp_now_peer_info_t peerInfo = {};
   memcpy(peerInfo.peer_addr, RELAY_BOARD_MAC, 6);
   peerInfo.channel = 0;
+  peerInfo.ifidx = WIFI_IF_STA;
   peerInfo.encrypt = false;
 
   if (esp_now_add_peer(&peerInfo) != ESP_OK) {

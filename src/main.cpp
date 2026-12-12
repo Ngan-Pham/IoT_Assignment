@@ -28,7 +28,7 @@
   #define RUN_BLE_HUB_CLIENT        // Quét & gửi lệnh điều khiển qua BLE sang bo Relay (T03)
   // #define RUN_WEB_SERVER            // Phát Wi-Fi AP & Web Greenhouse Gateway tại 192.168.4.1 (T07)
   #define RUN_SERIAL_GATEWAY        // Gửi JSON qua USB Serial cho gateway.py lên CoreIOT & nhận RPC (T08)
-  // #define RUN_ESPNOW_SENDER      // Bật nếu muốn gửi lệnh ESP-NOW sang bo Relay (T06)
+  #define RUN_ESPNOW_SENDER         // Gửi đồng bộ trạng thái & lệnh ESP-NOW sang bo Relay song song BLE/Web (T06)
   // #define RUN_OTA_UPDATE         // Bật khi nạp riêng cho YoloUNO #5 để nhận OTA từ CoreIOT (T14)
 #endif
 
@@ -37,7 +37,7 @@
 // ============================================================================
 #ifdef TARGET_BOARD_RELAY_4CH
    #define RUN_BLE_RELAY_SERVER      // Chạy BLE Server chờ nhận lệnh đóng/ngắt 4 Relay từ Yolo:UNO Hub
-  // #define RUN_ESPNOW_RECEIVER    // Bật nếu muốn nhận lệnh ESP-NOW từ Yolo:UNO (T06)
+  #define RUN_ESPNOW_RECEIVER       // Nhận lệnh ESP-NOW từ Yolo:UNO song song với BLE Server (T06)
   // #define RUN_RELAY_SELF_TEST    // Chỉ bật nếu muốn test Relay tự động đóng/ngắt tuần tự qua Serial
 #endif
 
