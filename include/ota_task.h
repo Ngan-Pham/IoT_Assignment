@@ -6,11 +6,11 @@
 // ============================================================================
 // CẤU HÌNH OTA QUA COREIOT (YoloUNO #5 - Tiêu chí T14)
 // ============================================================================
-#define OTA_WIFI_SSID       "YOUR_WIFI_SSID"
-#define OTA_WIFI_PASS       "YOUR_WIFI_PASSWORD"
+#define OTA_WIFI_SSID       "Meo"
+#define OTA_WIFI_PASS       "mat tai meo r"
 #define COREIOT_OTA_HOST    "app.coreiot.io"
 #define COREIOT_OTA_PORT    1883
-#define COREIOT_OTA_TOKEN   "YOUR_COREIOT_OTA_DEVICE_TOKEN"
+#define COREIOT_OTA_TOKEN   "9040510712:AAEP6JjGpbDF7CgEooW0bunhGnszS9EGqv4"
 
 #define CURRENT_FW_TITLE    "YoloUNO_Greenhouse_OTA"
 #define CURRENT_FW_VERSION  "1.0.0"

@@ -1,0 +1,62 @@
+{
+  "source": "Pandey-Shishir/greenhouse-rl-controller (data/greenhouse_sensor_10min.csv, real ground-truth indoor_light_lux)",
+  "task": "Virtual Light / Solar Radiation Sensor (4 classes) + Signal Quality Gatekeeper",
+  "features": [
+    "temperature",
+    "humidity",
+    "vpd",
+    "dT",
+    "dH"
+  ],
+  "light_classes": [
+    "Night_Dark",
+    "Cloudy_LowLight",
+    "Moderate_Sun",
+    "Intense_Sun"
+  ],
+  "signal_classes": [
+    "Stable",
+    "Rapid_Heat_Surge",
+    "Rapid_Humid_Spike",
+    "Sensor_Fault_Noise"
+  ],
+  "total_samples": 16322,
+  "train_samples": 13057,
+  "test_samples": 3265,
+  "architecture": "MLP 5 -> 32 (ReLU) -> 16 (ReLU) -> 4 (Softmax)",
+  "epochs": 134,
+  "test_accuracy": 0.705666,
+  "macro_f1": 0.673892,
+  "per_class_f1": {
+    "Night_Dark": 0.8055,
+    "Cloudy_LowLight": 0.4724,
+    "Moderate_Sun": 0.6445,
+    "Intense_Sun": 0.7731
+  },
+  "confusion_matrix": [
+    [
+      967,
+      225,
+      51,
+      22
+    ],
+    [
+      97,
+      240,
+      63,
+      5
+    ],
+    [
+      61,
+      133,
+      533,
+      173
+    ],
+    [
+      11,
+      13,
+      107,
+      564
+    ]
+  ]
+}
