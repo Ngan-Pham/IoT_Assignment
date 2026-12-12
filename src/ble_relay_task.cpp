@@ -179,6 +179,8 @@ void ble_hub_client_task(void *pvParameters) {
     }
 
     // Khi da ket noi: Tu dong test gui lenh bat tat Relay qua Bluetooth moi 3 giay de bieu dien
+    
+    /*
     switch (test_step) {
       case 0: bleSendRelayCommand("1_ON"); break;
       case 1: bleSendRelayCommand("2_ON"); break;
@@ -189,7 +191,8 @@ void ble_hub_client_task(void *pvParameters) {
       case 6: bleSendRelayCommand("ALL_OFF"); break;
     }
     test_step = (test_step + 1) % 7;
+    */ 
 
-    vTaskDelay(pdMS_TO_TICKS(3000));
+    vTaskDelay(pdMS_TO_TICKS(1000));
   }
 }

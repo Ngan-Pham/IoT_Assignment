@@ -12,8 +12,8 @@ COREIOT_HOST = "app.coreiot.io"
 COREIOT_PORT = 1883
 ACCESS_TOKEN = "32LLgKexAi6hzZ8wm1ON"
 
-MOCK_SERIAL = True       # Đổi thành False khi cắm cáp USB thật với YoloUNO #1
-SERIAL_PORT = "COM3"     # Kiểm tra cổng COM trong Device Manager của Windows
+MOCK_SERIAL = False       # Đổi thành False khi cắm cáp USB thật với YoloUNO #1
+SERIAL_PORT = "COM15"     # Kiểm tra cổng COM trong Device Manager của Windows
 BAUD_RATE = 115200
 
 STATE_FILE = "latest_state.json"   # trạng thái mới nhất cho Streamlit
