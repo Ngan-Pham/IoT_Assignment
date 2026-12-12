@@ -4,18 +4,32 @@
 #include "ble_relay_task.h"
 #include "temp_humi_monitor.h"
 #include "web_server_task.h"
+#include "espnow_task.h"
 
 // ============================================================================
-// BẢNG CÔNG TẮC CHỌN TÍNH NĂNG (DỄ DÀNG BẬT = 1 / TẮT = 0 THEO Ý MUỐN)
+// BẢNG CÔNG TẮC CHỌN TÍNH NĂNG (TỰ ĐỘNG PHÂN BIỆT BO RELAY C3 VÀ YOLO:UNO S3)
 // ============================================================================
-// 1. CÔNG TẮC DÀNH CHO BO RELAY (ESP32-C3):
-#define MODE_STANDALONE_RELAY_TEST  0   // 1: Chế độ tự động test 4 Relay nhảy tuần tự & qua Serial
-#define MODE_BLE_RELAY_SERVER       0   // 1: Bật Bluetooth (BLE Server) trên bo Relay chờ nhận lệnh từ xa
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+  // 1. CÔNG TẮC DÀNH CHO BO 4-RELAY (ESP32-C3):
+  #define MODE_STANDALONE_RELAY_TEST  1   // 1: Test đóng/ngắt 4 Relay tự động & qua Serial Monitor
+  #define MODE_BLE_RELAY_SERVER       0   // 1: Bật Bluetooth (BLE Server) chờ lệnh từ Yolo:UNO (T03)
+  #define MODE_ESPNOW_RECEIVER        0   // 1: Bật nhận lệnh ESP-NOW từ Yolo:UNO (T06)
 
-// 2. CÔNG TẮC DÀNH CHO BO YOLO:UNO (ESP32-S3):
-#define MODE_BLE_HUB_CLIENT         1   // 1: Bật Bluetooth (BLE Client) trên Yolo:UNO để quét & gửi lệnh sang Relay
-#define MODE_WEB_SERVER             1   // 1: Bật Web Server WiFi điều khiển 4 Relay & xem số liệu
-#define MODE_TEMP_HUMI_SENSOR       0   // 1: Bật đọc cảm biến nhiệt ẩm DHT20
+  #define MODE_BLE_HUB_CLIENT         0
+  #define MODE_WEB_SERVER             0
+  #define MODE_TEMP_HUMI_SENSOR       0
+  #define MODE_ESPNOW_SENDER          0
+#else
+  // 2. CÔNG TẮC DÀNH CHO BO YOLO:UNO (ESP32-S3):
+  #define MODE_STANDALONE_RELAY_TEST  0
+  #define MODE_BLE_RELAY_SERVER       0
+  #define MODE_ESPNOW_RECEIVER        0
+
+  #define MODE_BLE_HUB_CLIENT         1   // 1: Quét & gửi lệnh BLE sang bo Relay (T03)
+  #define MODE_WEB_SERVER             1   // 1: Bật Web Server WiFi điều khiển & xem số liệu (T07)
+  #define MODE_TEMP_HUMI_SENSOR       1   // 1: Đọc cảm biến nhiệt ẩm DHT20
+  #define MODE_ESPNOW_SENDER          0   // 1: Gửi lệnh ESP-NOW sang bo Relay (T06)
+#endif
 
 // Đèn NeoPixel RGB chỉ có trên bo Yolo:UNO (ESP32-S3)
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -75,6 +89,14 @@ void setup() {
 
   #if MODE_WEB_SERVER
   xTaskCreate(web_server_task, "Web Server", 4096, NULL, 2, NULL);
+  #endif
+
+  #if MODE_ESPNOW_RECEIVER
+  xTaskCreate(espnow_receiver_task, "ESP-NOW Receiver", 4096, NULL, 2, NULL);
+  #endif
+
+  #if MODE_ESPNOW_SENDER
+  xTaskCreate(espnow_sender_task, "ESP-NOW Sender", 4096, NULL, 2, NULL);
   #endif
 }
 

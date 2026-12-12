@@ -19,7 +19,7 @@
 // Mức logic kích hoạt Relay:
 // - Đa số mạch relay kích mức CAO (HIGH = Bật, LOW = Tắt)
 // - Nếu mạch của bạn kích mức THẤP (LOW = Bật, HIGH = Tắt), chỉ cần đổi HIGH thành LOW
-#define RELAY_ACTIVE_LEVEL LOW
+#define RELAY_ACTIVE_LEVEL HIGH
 #define RELAY_INACTIVE_LEVEL (!RELAY_ACTIVE_LEVEL)
 
 // Chân tương thích ngược với code cũ
