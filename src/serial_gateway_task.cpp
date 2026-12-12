@@ -62,12 +62,18 @@ static void handleSerialLine(String line) {
         if (cmd == "setRelay") {
             String device = extractJsonString(line, "device");
             int st = extractJsonState(line, "state");
-            int idx = mapDeviceToRelayIndex(device);
-            if (idx >= 0 && st >= 0) {
-                applyRelayCommand(idx, st == 1);
-                Serial.printf("[GatewayCmd] %s -> %s\n", device.c_str(), st ? "ON" : "OFF");
+            if (device == "all" && st >= 0) {
+                setAllRelays(st == 1);
+                if (isBleConnected()) bleSendRelayCommand(st == 1 ? "ALL_ON" : "ALL_OFF");
+                Serial.printf("[GatewayCmd] all -> %s\n", st ? "ON" : "OFF");
             } else {
-                Serial.printf("[GatewayCmd] Invalid setRelay payload: %s\n", line.c_str());
+                int idx = mapDeviceToRelayIndex(device);
+                if (idx >= 0 && st >= 0) {
+                    applyRelayCommand(idx, st == 1);
+                    Serial.printf("[GatewayCmd] %s -> %s\n", device.c_str(), st ? "ON" : "OFF");
+                } else {
+                    Serial.printf("[GatewayCmd] Invalid setRelay payload: %s\n", line.c_str());
+                }
             }
         }
         return;
@@ -106,10 +112,14 @@ void serial_gateway_task(void *pvParameters) {
         TickType_t now = xTaskGetTickCount();
         if (now - lastSend >= pdMS_TO_TICKS(3000)) {
             lastSend = now;
+            // Ưu tiên gửi giá trị sạch (selected) do TinyML 5-mẫu quyết định
+            float outT = (glob_clean_temperature > 0.0f) ? glob_clean_temperature : glob_temperature;
+            float outH = (glob_clean_humidity > 0.0f) ? glob_clean_humidity : glob_humidity;
             Serial.printf(
-                "{\"temperature\":%.1f,\"humidity\":%.1f,\"source\":\"node_hub\",\"tinyml\":\"%s\",\"tinyml_conf\":%.2f,\"fan\":%d,\"mist\":%d}\n",
-                glob_temperature,
-                glob_humidity,
+                "{\"temperature\":%.1f,\"humidity\":%.1f,\"source\":\"node_hub\",\"signal_status\":\"%s\",\"light_state\":\"%s\",\"light_conf\":%.2f,\"fan\":%d,\"mist\":%d}\n",
+                outT,
+                outH,
+                glob_signal_status.c_str(),
                 glob_tinyml_label.c_str(),
                 glob_tinyml_conf,
                 glob_relay_states[0] ? 1 : 0,
