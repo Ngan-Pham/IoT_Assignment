@@ -424,6 +424,40 @@ def render_dashboard():
         unsafe_allow_html=True,
     )
 
+    # Edge TinyML (Signal Gatekeeper + Virtual Light Sensor) & RuleChain Crop Risk
+    sig_st = str(s.get("signal_status", "Stable"))
+    light_now = str(s.get("light_state", "Moderate_Sun"))
+    light_conf = float(s.get("light_conf", 0.0)) * 100.0
+    light_pred = str(s.get("light_predicted", light_now))
+    crop_risk = str(s.get("crop_risk", "Optimal"))
+
+    sig_color = "var(--ok)" if sig_st == "Stable" else ("var(--bad)" if "Fault" in sig_st else "var(--warn)")
+    risk_color = "var(--ok)" if crop_risk == "Optimal" else ("var(--warn)" if "Mild" in crop_risk else "var(--bad)")
+
+    st.markdown('<div class="gh-h">Edge TinyML &amp; crop risk pipeline</div>', unsafe_allow_html=True)
+    st.markdown(
+        html(f"""
+        <div class="panel readings">
+          <div class="reading">
+            <div class="r-label">Signal gatekeeper (ESP32-S3)</div>
+            <div class="r-value" style="font-size:1.3rem;margin-top:8px;color:{sig_color}">{html_lib.escape(sig_st.replace('_', ' '))}</div>
+            <div class="r-fc">Filters corrupted spikes before Gateway +1 h AI</div>
+          </div>
+          <div class="reading">
+            <div class="r-label">Predict light sensor (TinyML)</div>
+            <div class="r-value" style="font-size:1.3rem;margin-top:8px">{html_lib.escape(light_now.replace('_', ' '))}</div>
+            <div class="r-fc">Conf <b>{light_conf:.0f}%</b> &middot; In 1 hour <b>{html_lib.escape(light_pred.replace('_', ' '))}</b></div>
+          </div>
+          <div class="reading">
+            <div class="r-label">Crop risk (RuleChain)</div>
+            <div class="r-value" style="font-size:1.3rem;margin-top:8px;color:{risk_color}">{html_lib.escape(crop_risk.replace('_', ' '))}</div>
+            <div class="r-fc">Drives proactive fan &amp; misting relay control</div>
+          </div>
+        </div>
+        """),
+        unsafe_allow_html=True,
+    )
+
     # VPD scale
     def pos(v):
         return max(0.0, min(v / VPD_MAX, 1.0)) * 100
@@ -522,12 +556,20 @@ def build_context():
     s = load_state()
     fan = "ON" if s["relays"].get("fan") else "OFF"
     mist = "ON" if s["relays"].get("mist") else "OFF"
+    sig_st = s.get("signal_status", "Stable")
+    light_now = s.get("light_state", "Moderate_Sun")
+    light_conf = float(s.get("light_conf", 0.0)) * 100.0
+    light_pred = s.get("light_predicted", light_now)
+    crop_risk = s.get("crop_risk", "Optimal")
     parts = [
         "You are an agronomist for a smart greenhouse microclimate station.",
-        "Current telemetry:",
-        f"- Temperature: {s['temperature']} °C (1-hour forecast: {s['temp_predicted']} °C)",
-        f"- Relative humidity: {s['humidity']} % (1-hour forecast: {s.get('hum_predicted', s['humidity'])} %)",
-        f"- VPD: {s['vpd']} kPa (forecast: {s['vpd_predicted']} kPa)",
+        "Current telemetry, Edge TinyML inference, 1-hour Gateway forecast & RuleChain crop risk:",
+        f"- Temperature: {s['temperature']} °C (1-hour Gateway forecast: {s['temp_predicted']} °C)",
+        f"- Relative humidity: {s['humidity']} % (1-hour Gateway forecast: {s.get('hum_predicted', s['humidity'])} %)",
+        f"- VPD: {s['vpd']} kPa (1-hour Gateway forecast: {s['vpd_predicted']} kPa)",
+        f"- Edge TinyML Signal Status: {sig_st}",
+        f"- Edge TinyML Virtual Light / Solar Radiation: {light_now} ({light_conf:.0f}% conf) -> 1-hour forecast: {light_pred}",
+        f"- RuleChain Crop Risk Classification: {crop_risk}",
         f"- Circulation fan: {fan}; misting pump: {mist}",
     ]
     events = load_events(8)[::-1]  # oldest first
@@ -690,7 +732,14 @@ with right:
                 render_chat()
 
     # ---- event log (own panel under the assistant)
-    TYPE_LABEL = {"actuator": "Actuator", "vpd": "VPD", "forecast": "Forecast", "system": "System"}
+    TYPE_LABEL = {
+        "actuator": "Actuator",
+        "vpd": "VPD",
+        "forecast": "Forecast",
+        "signal": "Signal",
+        "light": "Light",
+        "system": "System",
+    }
 
     def render_events():
         events = load_events(10)
