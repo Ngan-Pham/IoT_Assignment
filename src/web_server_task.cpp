@@ -122,7 +122,7 @@ static const char INDEX_HTML[] PROGMEM = R"rawliteral(
     <div class="hdr">
       <div>
         <h1 class="gh-title">Greenhouse Gateway</h1>
-        <div class="gh-sub">YoloUNO On-device Hub · Wi-Fi AP Rescue Mode (192.168.4.1)</div>
+        <div class="gh-sub">YoloUNO On-device Hub · Wi-Fi AP Rescue Mode</div>
       </div>
       <div class="hdr-right">
         <span id="bleConn" class="conn down"><span class="dot"></span>BLE Relay</span>
