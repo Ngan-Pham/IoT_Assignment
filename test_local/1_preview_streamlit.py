@@ -33,8 +33,10 @@ def seed_sample_state():
         "light_predicted": "Intense_Sun",
         "crop_risk": "Severe_Heat_Stress",
         "fan_status": 1,
+        "vent_status": 0,
+        "shade_status": 1,
         "mist_status": 1,
-        "relays": {"fan": True, "mist": True},
+        "relays": {"fan": True, "vent": False, "shade": True, "mist": True},
         "timestamp": time.strftime("%H:%M:%S"),
         "status": {"coreiot": True, "input": "local_preview"},
     }
