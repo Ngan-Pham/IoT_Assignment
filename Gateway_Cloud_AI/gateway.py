@@ -24,18 +24,26 @@ COMMAND_DIR = "commands"           # Streamlit thả lệnh điều khiển th�
 
 forecaster = MicroclimateForecaster(window_size=15)
 ser = None
-relay_states = {"fan": False, "mist": False}
-RELAY_LABELS = {"fan": "Circulation fan", "mist": "Misting pump"}
+relay_states = {"fan": False, "vent": False, "shade": False, "mist": False}
+RELAY_LABELS = {
+    "fan": "Circulation fan",
+    "vent": "Exhaust / Vent fan",
+    "shade": "Sun shade screen",
+    "mist": "Misting pump",
+    "all": "All relays",
+}
 
 coreiot_connected = False
 
-# Theo dõi sự kiện VPD (chỉ ghi khi đổi vùng và ổn định 3 lần đọc liên tiếp)
+# Theo dõi sự kiện VPD, tín hiệu cảm biến & ánh sáng ảo TinyML
 VPD_ZONES = [(0.4, "too low"), (0.8, "low"), (1.2, "optimal"), (1.5, "high"), (99, "stress")]
 ZONE_STABLE_READINGS = 3
 current_zone = None
 zone_candidate = None
 zone_candidate_count = 0
 forecast_alert_active = False
+last_signal_status = "Stable"
+last_light_state = None
 
 HISTORY_FIELDS = ["time", "temperature", "humidity", "temp_predicted",
                   "hum_predicted", "vpd", "vpd_predicted", "fan", "mist"]
@@ -62,6 +70,8 @@ def refresh_state_relays():
             data = json.load(f)
         data["relays"] = dict(relay_states)
         data["fan_status"] = int(relay_states["fan"])
+        data["vent_status"] = int(relay_states["vent"])
+        data["shade_status"] = int(relay_states["shade"])
         data["mist_status"] = int(relay_states["mist"])
         with open(STATE_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
@@ -91,12 +101,18 @@ def log_event(kind: str, message: str):
 
 # ================= ĐIỀU KHIỂN RELAY =================
 def send_command_to_esp32(device: str, state: bool, source: str = "CoreIOT"):
-    """Gửi lệnh điều khiển Relay xuống YoloUNO #1 qua cổng Serial"""
-    if device not in relay_states:
+    """Gửi lệnh điều khiển Relay xuống YoloUNO #1 qua cổng Serial (hỗ trợ 4 relay + 'all')"""
+    if device == "all":
+        changed = any(v != state for v in relay_states.values())
+        for k in relay_states:
+            relay_states[k] = state
+    elif device in relay_states:
+        changed = relay_states[device] != state
+        relay_states[device] = state
+    else:
         print(f"[RPC] Unknown device '{device}', ignored")
         return
-    changed = relay_states[device] != state
-    relay_states[device] = state
+
     cmd = json.dumps({"cmd": "setRelay", "device": device, "state": int(state)}) + "\n"
     print(f"[RPC -> ESP32] Sending command: {cmd.strip()}")
     if ser and ser.is_open:
@@ -136,8 +152,19 @@ def vpd_zone(v: float) -> str:
             return name
     return "stress"
 
-def track_vpd_events(vpd: float, vpd_pred: float):
+def fallback_virtual_light(temp: float, hum: float) -> tuple[str, float]:
+    """Dùng khi chạy chế độ MOCK_SERIAL (không cắm Yolo:UNO thật)"""
+    if temp < 17.0:
+        return "Night_Dark", 0.78
+    if temp < 23.0 or hum > 78.0:
+        return "Cloudy_LowLight", 0.65
+    if temp < 31.0:
+        return "Moderate_Sun", 0.72
+    return "Intense_Sun", 0.86
+
+def track_vpd_events(vpd: float, vpd_pred: float, signal_status: str, light_state: str, light_pred: str):
     global current_zone, zone_candidate, zone_candidate_count, forecast_alert_active
+    global last_signal_status, last_light_state
 
     zone = vpd_zone(vpd)
     if current_zone is None:
@@ -156,10 +183,20 @@ def track_vpd_events(vpd: float, vpd_pred: float):
 
     if vpd_pred > 1.5 and not forecast_alert_active:
         forecast_alert_active = True
-        log_event("forecast", f"Forecast VPD {vpd_pred} kPa is above 1.5 kPa; pre-cooling may start")
+        log_event("forecast", f"Forecast VPD {vpd_pred} kPa (+1h, {light_pred}) is above 1.5 kPa; pre-cooling may start")
     elif vpd_pred <= 1.5 and forecast_alert_active:
         forecast_alert_active = False
         log_event("forecast", f"Forecast VPD back to {vpd_pred} kPa, below the 1.5 kPa limit")
+
+    if signal_status != last_signal_status:
+        if signal_status != "Stable":
+            log_event("signal", f"TinyML signal gatekeeper detected: {signal_status}")
+        last_signal_status = signal_status
+
+    if light_state and light_state != last_light_state:
+        if last_light_state is not None:
+            log_event("light", f"Virtual light sensor changed from {last_light_state} to {light_state} (+1h forecast: {light_pred})")
+        last_light_state = light_state
 
 
 # --- Xử lý kết nối & Nhận lệnh RPC từ CoreIOT ---
@@ -242,28 +279,55 @@ def main():
                 temp = float(raw.get("temperature", raw.get("temp", 28.0)))
                 hum = float(raw.get("humidity", raw.get("hum", 65.0)))
 
-                # Chạy AI dự báo & tính VPD
+                # Bước 1: Đọc kết quả Signal Gatekeeper & Virtual Light Sensor từ TinyML trên Yolo:UNO
+                signal_status = str(raw.get("signal_status", "Stable"))
+                if signal_status == "Sensor_Fault_Noise":
+                    log_event("signal", f"Dropped corrupted reading (T={temp}°C, H={hum}%) flagged by Edge TinyML")
+                    print(f"[Gatekeeper] Dropped Sensor_Fault_Noise sample: T={temp}°C, H={hum}%")
+                    continue
+
+                if "light_state" in raw:
+                    light_state = str(raw.get("light_state", "Moderate_Sun"))
+                    light_conf = round(float(raw.get("light_conf", 0.0)), 3)
+                else:
+                    light_state, light_conf = fallback_virtual_light(temp, hum)
+
+                # Bước 2: Chạy Gateway AI dự báo 1 giờ tới (Nhiệt độ, Độ ẩm, VPD, Trạng thái ánh sáng)
                 temp_pred = forecaster.predict_next_hour(temp)
                 hum_pred = forecaster.predict_next_hour_humidity(hum)
                 vpd = forecaster.calculate_vpd(temp, hum)
                 vpd_pred = forecaster.calculate_vpd(temp_pred, hum_pred)
+                light_pred = forecaster.predict_next_hour_light(light_state)
+                crop_risk = forecaster.classify_crop_risk(temp_pred, hum_pred, vpd_pred, light_pred)
 
                 telemetry = {
                     "temperature": temp,
                     "humidity": hum,
+                    "vpd": vpd,
+                    "signal_status": signal_status,
+                    "light_state": light_state,
+                    "light_conf": light_conf,
                     "temp_predicted": temp_pred,
                     "hum_predicted": hum_pred,
-                    "vpd": vpd,
                     "vpd_predicted": vpd_pred,
+                    "light_predicted": light_pred,
+                    "crop_risk": crop_risk,
                     "fan_status": int(relay_states["fan"]),
-                    "mist_status": int(relay_states["mist"])
+                    "vent_status": int(relay_states["vent"]),
+                    "shade_status": int(relay_states["shade"]),
+                    "mist_status": int(relay_states["mist"]),
+                    "all_relays_status": int(all(relay_states.values())),
                 }
 
+                # Bước 3: Gửi lên CoreIOT Cloud (RuleChain phân loại nguy cơ cây trồng & điều khiển Relay)
                 client.publish("v1/devices/me/telemetry", json.dumps(telemetry))
                 save_local_state(telemetry)
                 append_history(telemetry)
-                track_vpd_events(vpd, vpd_pred)
-                print(f"[Telemetry] T={temp}°C -> T_1h={temp_pred}°C | H={hum}% -> H_1h={hum_pred}% | VPD={vpd} kPa")
+                track_vpd_events(vpd, vpd_pred, signal_status, light_state, light_pred)
+                print(
+                    f"[Telemetry] Sig={signal_status} | T={temp}->{temp_pred}°C | H={hum}->{hum_pred}% | "
+                    f"VPD={vpd}->{vpd_pred} kPa | Light={light_state}({light_conf:.2f})->{light_pred} | Risk={crop_risk}"
+                )
 
             # Chờ ~3 giây, nhưng kiểm tra lệnh từ giao diện mỗi 0.5 giây cho kịp phản hồi
             for _ in range(6):
