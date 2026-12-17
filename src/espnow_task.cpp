@@ -4,8 +4,8 @@
 #include <esp_now.h>
 #include <esp_wifi.h>
 
-// Địa chỉ MAC thực tế của bo ESP32-C3 4-Relay (đo qua COM11)
-uint8_t RELAY_BOARD_MAC[6] = {0x48, 0xCA, 0x43, 0xE5, 0xC3, 0x68};
+// Địa chỉ MAC thực tế của bo ESP32-C3 4-Relay (đo thực tế trên Serial Monitor COM10)
+uint8_t RELAY_BOARD_MAC[6] = {0x9C, 0x9E, 0x6E, 0x15, 0x95, 0xB4};
 
 // ============================================================================
 // 1. PHẦN NHẬN (CHẠY TRÊN BO ESP32-C3 4-RELAY)
@@ -20,7 +20,7 @@ static void onEspNowRecv(const esp_now_recv_info_t *recv_info, const uint8_t *in
   memcpy(&pkt, incomingData, sizeof(pkt));
 
   const uint8_t *mac_addr = recv_info->src_addr;
-  Serial.printf("[ESP-NOW Recv] Tu %02X:%02X:%02X:%02X:%02X:%02X | T=%.1fC, H=%.1f%% | Relays=[%d,%d,%d,%d]\n",
+  Serial.printf("[ESP-NOW Recv] From %02X:%02X:%02X:%02X:%02X:%02X | T=%.1fC, H=%.1f%% | Relays=[%d,%d,%d,%d]\n",
                 mac_addr[0], mac_addr[1], mac_addr[2], mac_addr[3], mac_addr[4], mac_addr[5],
                 pkt.temperature, pkt.humidity,
                 pkt.relay_states[0], pkt.relay_states[1], pkt.relay_states[2], pkt.relay_states[3]);
@@ -42,19 +42,19 @@ void espnow_receiver_task(void *pvParameters) {
   esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);
 
   Serial.println("\n=======================================================");
-  Serial.println("  [ESP-NOW RECEIVER] DANG KHOI TAO TREN BO 4-RELAY     ");
-  Serial.print("  Dia chi MAC cua bo nay: ");
+  Serial.println("  [ESP-NOW RECEIVER] INITIALIZING ON 4-RELAY BOARD     ");
+  Serial.print("  Device MAC Address: ");
   Serial.println(WiFi.macAddress());
   Serial.println("=======================================================");
 
   if (esp_now_init() != ESP_OK) {
-    Serial.println("[ESP-NOW Recv] Loi khoi tao ESP-NOW!");
+    Serial.println("[ESP-NOW Recv] ESP-NOW init failed!");
     vTaskDelete(NULL);
     return;
   }
 
   esp_now_register_recv_cb(onEspNowRecv);
-  Serial.println("[ESP-NOW Recv] San sang nhan lenh dieu khien 4 Relay tu Yolo:UNO!\n");
+  Serial.println("[ESP-NOW Recv] Ready to receive 4-relay commands from Yolo:UNO!\n");
 
   while (1) {
     vTaskDelay(pdMS_TO_TICKS(1000));
@@ -67,8 +67,8 @@ void espnow_receiver_task(void *pvParameters) {
 static bool espnow_ready = false;
 
 static void onEspNowSent(const wifi_tx_info_t *tx_info, esp_now_send_status_t status) {
-  Serial.printf("[ESP-NOW Send] Trang thai gui: %s\n",
-                status == ESP_NOW_SEND_SUCCESS ? "THANH CONG" : "THAT BAI");
+  Serial.printf("[ESP-NOW Send] Delivery status: %s\n",
+                status == ESP_NOW_SEND_SUCCESS ? "SUCCESS" : "FAILED");
 }
 
 bool espnowSendCurrentRelays(float temp, float hum) {
@@ -94,11 +94,11 @@ void espnow_sender_task(void *pvParameters) {
   esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);
 
   Serial.println("\n=======================================================");
-  Serial.println("  [ESP-NOW SENDER] DANG KHOI TAO TREN BO YOLO:UNO      ");
+  Serial.println("  [ESP-NOW SENDER] INITIALIZING ON YOLO:UNO HUB        ");
   Serial.println("=======================================================");
 
   if (esp_now_init() != ESP_OK) {
-    Serial.println("[ESP-NOW Send] Loi khoi tao ESP-NOW!");
+    Serial.println("[ESP-NOW Send] ESP-NOW init failed!");
     vTaskDelete(NULL);
     return;
   }
@@ -112,13 +112,13 @@ void espnow_sender_task(void *pvParameters) {
   peerInfo.encrypt = false;
 
   if (esp_now_add_peer(&peerInfo) != ESP_OK) {
-    Serial.println("[ESP-NOW Send] Loi them Peer bo 4-Relay!");
+    Serial.println("[ESP-NOW Send] Failed to add 4-Relay peer!");
     vTaskDelete(NULL);
     return;
   }
 
   espnow_ready = true;
-  Serial.println("[ESP-NOW Send] Ket noi Peer 4-Relay thanh cong!");
+  Serial.println("[ESP-NOW Send] 4-Relay peer added successfully!");
 
   while (1) {
     espnowSendCurrentRelays(glob_temperature, glob_humidity);

@@ -95,9 +95,10 @@ static void handleSerialLine(String line) {
 }
 
 void serial_gateway_task(void *pvParameters) {
-    Serial.println("[SerialGateway] Task started (JSON telemetry every 3s + RPC listener).");
+    Serial.println("[SerialGateway] Task started (JSON telemetry every 3s + instant relay sync + RPC listener).");
     String rxBuffer = "";
     TickType_t lastSend = 0;
+    bool prevRelayStates[NUM_RELAYS] = {false, false, false, false};
 
     while (1) {
         // Đọc liên tục các dòng lệnh từ PC Gateway
@@ -113,6 +114,24 @@ void serial_gateway_task(void *pvParameters) {
             }
         }
 
+        // Gửi đồng bộ tức thì (<50ms) khi trạng thái Relay thay đổi (vd: từ Web 192.168.4.1)
+        bool relayChanged = false;
+        for (int i = 0; i < NUM_RELAYS; i++) {
+            if (glob_relay_states[i] != prevRelayStates[i]) {
+                prevRelayStates[i] = glob_relay_states[i];
+                relayChanged = true;
+            }
+        }
+        if (relayChanged) {
+            Serial.printf(
+                "{\"relay_sync\":1,\"fan\":%d,\"vent\":%d,\"shade\":%d,\"mist\":%d}\n",
+                glob_relay_states[0] ? 1 : 0,
+                glob_relay_states[1] ? 1 : 0,
+                glob_relay_states[2] ? 1 : 0,
+                glob_relay_states[3] ? 1 : 0
+            );
+        }
+
         // Gửi gói JSON telemetry mỗi 3 giây cho gateway.py
         TickType_t now = xTaskGetTickCount();
         if (now - lastSend >= pdMS_TO_TICKS(3000)) {
@@ -121,13 +140,15 @@ void serial_gateway_task(void *pvParameters) {
             float outT = (glob_clean_temperature > 0.0f) ? glob_clean_temperature : glob_temperature;
             float outH = (glob_clean_humidity > 0.0f) ? glob_clean_humidity : glob_humidity;
             Serial.printf(
-                "{\"temperature\":%.1f,\"humidity\":%.1f,\"source\":\"node_hub\",\"signal_status\":\"%s\",\"light_state\":\"%s\",\"light_conf\":%.2f,\"fan\":%d,\"mist\":%d}\n",
+                "{\"temperature\":%.1f,\"humidity\":%.1f,\"source\":\"node_hub\",\"signal_status\":\"%s\",\"light_state\":\"%s\",\"light_conf\":%.2f,\"fan\":%d,\"vent\":%d,\"shade\":%d,\"mist\":%d}\n",
                 outT,
                 outH,
                 glob_signal_status.c_str(),
                 glob_tinyml_label.c_str(),
                 glob_tinyml_conf,
                 glob_relay_states[0] ? 1 : 0,
+                glob_relay_states[1] ? 1 : 0,
+                glob_relay_states[2] ? 1 : 0,
                 glob_relay_states[3] ? 1 : 0
             );
         }

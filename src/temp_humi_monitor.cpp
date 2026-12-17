@@ -14,16 +14,16 @@ void temp_humi_monitor(void *pvParameters){
 
         // Kiểm tra dữ liệu cảm biến
         if (status != DHT20_OK || isnan(temperature) || isnan(humidity)) {
-            Serial.println("[Sensor] Loi doc cam bien DHT20!");
+            Serial.println("[Sensor] Failed to read DHT20 sensor!");
         } else {
             // Cập nhật biến toàn cục để Web Server đọc
             glob_temperature = temperature;
             glob_humidity = humidity;
 
             // In log ra Serial Monitor
-            Serial.print("[Sensor] Nhiet do: ");
+            Serial.print("[Sensor] Temperature: ");
             Serial.print(temperature, 1);
-            Serial.print(" °C | Do am: ");
+            Serial.print(" °C | Humidity: ");
             Serial.print(humidity, 1);
             Serial.println(" %");
         }

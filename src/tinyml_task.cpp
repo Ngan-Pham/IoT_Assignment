@@ -47,6 +47,7 @@ void tinyml_task(void *pvParameters) {
     float winH[TINYML_WIN_SIZE] = { 0 };
     int count = 0;
     int idx = 0;
+    int consecutiveSpikes = 0;
 
     while (1) {
         float rawT = glob_temperature;
@@ -66,6 +67,19 @@ void tinyml_task(void *pvParameters) {
                           rawH < 5.0f || rawH > 100.0f;
         bool isSpike = (count >= 3) &&
                        (fabsf(rawT - medT) > 4.0f || fabsf(rawH - medH) > 15.0f);
+
+        // Nếu giá trị mới hợp lệ lặp lại >= 3 lần liên tiếp -> môi trường thực sự đã đổi (hết nóng/hết ẩm)
+        if (!outOfRange && isSpike) {
+            consecutiveSpikes++;
+            if (consecutiveSpikes >= 3) {
+                count = 0;
+                idx = 0;
+                consecutiveSpikes = 0;
+                isSpike = false;
+            }
+        } else {
+            consecutiveSpikes = 0;
+        }
 
         String sigStatus = "Stable";
         float selectedT = rawT;

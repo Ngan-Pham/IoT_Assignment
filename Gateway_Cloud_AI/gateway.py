@@ -5,15 +5,18 @@ import time
 import random
 import serial
 import paho.mqtt.client as mqtt
+from dotenv import load_dotenv
 from ai_forecast import MicroclimateForecaster
 
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+
 # ================= CẤU HÌNH HỆ THỐNG =================
-COREIOT_HOST = "app.coreiot.io"
-COREIOT_PORT = 1883
-ACCESS_TOKEN = "32LLgKexAi6hzZ8wm1ON"
+COREIOT_HOST = os.getenv("COREIOT_HOST", "app.coreiot.io")
+COREIOT_PORT = int(os.getenv("COREIOT_PORT", "1883"))
+ACCESS_TOKEN = os.getenv("COREIOT_ACCESS_TOKEN", "")
 
 MOCK_SERIAL = False       # Đổi thành False khi cắm cáp USB thật với YoloUNO #1
-SERIAL_PORT = "COM13"     # Kiểm tra cổng COM trong Device Manager của Windows
+SERIAL_PORT = os.getenv("SERIAL_PORT", "COM15")     # Kiểm tra cổng COM trong Device Manager của Windows
 BAUD_RATE = 115200
 
 STATE_FILE = "latest_state.json"   # trạng thái mới nhất cho Streamlit
@@ -34,6 +37,7 @@ RELAY_LABELS = {
 }
 
 coreiot_connected = False
+last_command_ts = 0.0
 
 # Theo dõi sự kiện VPD, tín hiệu cảm biến & ánh sáng ảo TinyML
 VPD_ZONES = [(0.4, "too low"), (0.8, "low"), (1.2, "optimal"), (1.5, "high"), (99, "stress")]
@@ -102,6 +106,8 @@ def log_event(kind: str, message: str):
 # ================= ĐIỀU KHIỂN RELAY =================
 def send_command_to_esp32(device: str, state: bool, source: str = "CoreIOT"):
     """Gửi lệnh điều khiển Relay xuống YoloUNO #1 qua cổng Serial (hỗ trợ 4 relay + 'all')"""
+    global last_command_ts
+    last_command_ts = time.time()
     if device == "all":
         changed = any(v != state for v in relay_states.values())
         for k in relay_states:
@@ -120,7 +126,18 @@ def send_command_to_esp32(device: str, state: bool, source: str = "CoreIOT"):
     if changed:
         log_event("actuator", f"{RELAY_LABELS[device]} turned {'on' if state else 'off'} from {source}")
 
-def process_ui_commands():
+def publish_relay_telemetry(client):
+    """Đẩy ngay trạng thái 4 Relay + Master lên CoreIOT để tránh nút bị giật ngược."""
+    if client and coreiot_connected:
+        client.publish("v1/devices/me/telemetry", json.dumps({
+            "fan_status": int(relay_states["fan"]),
+            "vent_status": int(relay_states["vent"]),
+            "shade_status": int(relay_states["shade"]),
+            "mist_status": int(relay_states["mist"]),
+            "all_relays_status": int(all(relay_states.values())),
+        }))
+
+def process_ui_commands(client=None):
     """Đọc các lệnh bật/tắt thủ công mà Streamlit thả vào thư mục commands/"""
     if not os.path.isdir(COMMAND_DIR):
         return
@@ -143,6 +160,7 @@ def process_ui_commands():
                 pass
     if handled:
         refresh_state_relays()
+        publish_relay_telemetry(client)
 
 
 # ================= SỰ KIỆN VPD / DỰ BÁO =================
@@ -235,21 +253,44 @@ def on_message(client, userdata, msg):
             elif isinstance(params, bool):
                 send_command_to_esp32("fan", params, source="CoreIOT")
             refresh_state_relays()
+            publish_relay_telemetry(client)
 
         # Phản hồi lại CoreIOT để nút gạt trên Dashboard cập nhật trạng thái
         client.publish(f"v1/devices/me/rpc/response/{request_id}", json.dumps(relay_states))
     except Exception as e:
         print(f"[RPC Error] {e}")
 
-def read_sensor_data() -> dict:
-    """Đọc dữ liệu từ Serial thật hoặc giả lập khi chưa cắm mạch"""
+def sync_relays_from_payload(raw: dict, client=None):
+    """Đồng bộ tức thì trạng thái 4 Relay từ Yolo:UNO lên Streamlit và CoreIOT."""
+    # Bỏ qua gói định kỳ 3s cũ còn kẹt trên đường truyền ngay sau khi vừa gửi lệnh (< 1.5s)
+    if not raw.get("relay_sync") and (time.time() - last_command_ts < 1.5):
+        return
+    changed = False
+    for dev in ("fan", "vent", "shade", "mist"):
+        if dev in raw:
+            hw_state = bool(int(raw[dev]))
+            if relay_states[dev] != hw_state:
+                relay_states[dev] = hw_state
+                changed = True
+                label = RELAY_LABELS.get(dev, dev)
+                log_event("actuator", f"{label} turned {'on' if hw_state else 'off'} from Yolo:UNO")
+    if changed:
+        refresh_state_relays()
+        publish_relay_telemetry(client)
+
+def read_sensor_data(client=None) -> dict:
+    """Đọc dữ liệu từ Serial thật (xử lý relay_sync tức thì) hoặc giả lập khi chưa cắm mạch"""
     if not MOCK_SERIAL and ser and ser.is_open:
         latest_json = None
         while ser.in_waiting > 0:
             line = ser.readline().decode("utf-8", errors="ignore").strip()
             if line.startswith("{") and line.endswith("}"):
                 try:
-                    latest_json = json.loads(line)
+                    parsed = json.loads(line)
+                    if parsed.get("relay_sync"):
+                        sync_relays_from_payload(parsed, client)
+                    else:
+                        latest_json = parsed
                 except json.JSONDecodeError:
                     pass
         return latest_json
@@ -279,7 +320,17 @@ def main():
     print("[Gateway] Starting telemetry acquisition & AI forecasting stream...")
     try:
         while True:
-            raw = read_sensor_data()
+            raw = None
+            # Quét lệnh UI & gói relay_sync mỗi 0.2s để đồng bộ tức thì (<0.3s)
+            for _ in range(15):
+                process_ui_commands(client)
+                if not MOCK_SERIAL:
+                    pkt = read_sensor_data(client)
+                    if pkt:
+                        raw = pkt
+                time.sleep(0.2)
+            if MOCK_SERIAL:
+                raw = read_sensor_data(client)
             if raw:
                 temp = float(raw.get("temperature", raw.get("temp", 28.0)))
                 hum = float(raw.get("humidity", raw.get("hum", 65.0)))
@@ -296,6 +347,9 @@ def main():
                     light_conf = round(float(raw.get("light_conf", 0.0)), 3)
                 else:
                     light_state, light_conf = fallback_virtual_light(temp, hum)
+
+                # Đồng bộ trạng thái 4 Relay từ Yolo:UNO (khi bấm từ On-device Web 192.168.4.1)
+                sync_relays_from_payload(raw, client)
 
                 # Bước 2: Chạy Gateway AI dự báo 1 giờ tới (Nhiệt độ, Độ ẩm, VPD, Trạng thái ánh sáng)
                 temp_pred = forecaster.predict_next_hour(temp)
@@ -330,14 +384,10 @@ def main():
                 append_history(telemetry)
                 track_vpd_events(vpd, vpd_pred, signal_status, light_state, light_pred)
                 print(
-                    f"[Telemetry] Sig={signal_status} | T={temp}->{temp_pred}°C | H={hum}->{hum_pred}% | "
-                    f"VPD={vpd}->{vpd_pred} kPa | Light={light_state}({light_conf:.2f})->{light_pred} | Risk={crop_risk}"
+                    f"[TinyML]   Sig={signal_status} | Light={light_state} ({light_conf:.2f})\n"
+                    f"[Forecast] T={temp}->{temp_pred}°C | H={hum}->{hum_pred}% | "
+                    f"VPD={vpd}->{vpd_pred} kPa | Light->{light_pred} | Risk={crop_risk}"
                 )
-
-            # Chờ ~3 giây, nhưng kiểm tra lệnh từ giao diện mỗi 0.5 giây cho kịp phản hồi
-            for _ in range(6):
-                process_ui_commands()
-                time.sleep(0.5)
     except KeyboardInterrupt:
         print("\n[Gateway] Program stopped by user.")
     finally:

@@ -16,11 +16,11 @@ static bool server_client_connected = false;
 class MyServerCallbacks : public BLEServerCallbacks {
   void onConnect(BLEServer* pServer) {
     server_client_connected = true;
-    Serial.println("\n[BLE Server] -> Yolo:UNO Hub da ket noi thanh cong!");
+    Serial.println("\n[BLE Server] -> Yolo:UNO Hub connected!");
   }
   void onDisconnect(BLEServer* pServer) {
     server_client_connected = false;
-    Serial.println("\n[BLE Server] -> Yolo:UNO da ngat ket noi! Phat lai quang cao...");
+    Serial.println("\n[BLE Server] -> Yolo:UNO disconnected! Restarting advertising...");
     BLEDevice::startAdvertising();
   }
 };
@@ -31,7 +31,7 @@ class RelayWriteCallbacks : public BLECharacteristicCallbacks {
     val.trim();
     if (val.length() == 0) return;
 
-    Serial.printf("[BLE Server] Nhan lenh tu Bluetooth: '%s'\n", val.c_str());
+    Serial.printf("[BLE Server] Received BLE command: '%s'\n", val.c_str());
 
     if (val == "1_ON")       setRelay(0, true);
     else if (val == "1_OFF")  setRelay(0, false);
@@ -48,7 +48,7 @@ class RelayWriteCallbacks : public BLECharacteristicCallbacks {
     else if (val == "3")      toggleRelay(2);
     else if (val == "4")      toggleRelay(3);
     else {
-      Serial.printf("[BLE Server] Lenh khong xac dinh: '%s'\n", val.c_str());
+      Serial.printf("[BLE Server] Unknown command: '%s'\n", val.c_str());
     }
   }
 };
@@ -56,7 +56,7 @@ class RelayWriteCallbacks : public BLECharacteristicCallbacks {
 void ble_relay_server_task(void *pvParameters) {
   vTaskDelay(pdMS_TO_TICKS(1000));
   Serial.println("\n=======================================================");
-  Serial.println("  [BLE SERVER] DANG KHOI TAO BLUETOOTH TREN BO RELAY   ");
+  Serial.println("  [BLE SERVER] INITIALIZING BLUETOOTH ON RELAY BOARD   ");
   Serial.println("=======================================================");
 
   BLEDevice::init(BLE_DEVICE_NAME);
@@ -77,8 +77,8 @@ void ble_relay_server_task(void *pvParameters) {
   pAdvertising->setScanResponse(true);
   BLEDevice::startAdvertising();
 
-  Serial.printf("[BLE Server] Phat song thanh cong! Ten: '%s'\n", BLE_DEVICE_NAME);
-  Serial.println("[BLE Server] Dang cho bo Yolo:UNO ket noi den de dieu khien 4 Relay...\n");
+  Serial.printf("[BLE Server] Advertising started! Name: '%s'\n", BLE_DEVICE_NAME);
+  Serial.println("[BLE Server] Waiting for Yolo:UNO Hub to connect...\n");
 
   while (1) {
     vTaskDelay(pdMS_TO_TICKS(1000));
@@ -100,7 +100,7 @@ class MyAdvertisedDeviceCallbacks : public BLEAdvertisedDeviceCallbacks {
       BLEDevice::getScan()->stop();
       targetDevice = new BLEAdvertisedDevice(advertisedDevice);
       ready_to_connect = true;
-      Serial.println("\n[BLE Client] -> Da tim thay bo Relay Greenhouse! Chuan bi ket noi...");
+      Serial.println("\n[BLE Client] -> Found Greenhouse Relay node! Connecting...");
     }
   }
 };
@@ -108,35 +108,35 @@ class MyAdvertisedDeviceCallbacks : public BLEAdvertisedDeviceCallbacks {
 static bool connectToRelayServer() {
   if (targetDevice == nullptr) return false;
 
-  Serial.println("[BLE Client] Dang thiet lap ket noi voi bo Relay...");
+  Serial.println("[BLE Client] Connecting to Relay server...");
   BLEClient* pClient = BLEDevice::createClient();
   if (!pClient->connect(targetDevice)) {
-    Serial.println("[BLE Client] Ket noi that bai! Se thu lai sau.");
+    Serial.println("[BLE Client] Connection failed! Retrying...");
     return false;
   }
 
   BLERemoteService* pRemoteService = pClient->getService(BLE_SERVICE_UUID);
   if (pRemoteService == nullptr) {
-    Serial.println("[BLE Client] Khong tim thay Service UUID!");
+    Serial.println("[BLE Client] Service UUID not found!");
     pClient->disconnect();
     return false;
   }
 
   pRemoteChar = pRemoteService->getCharacteristic(BLE_CHARACTERISTIC_UUID);
   if (pRemoteChar == nullptr) {
-    Serial.println("[BLE Client] Khong tim thay Characteristic UUID!");
+    Serial.println("[BLE Client] Characteristic UUID not found!");
     pClient->disconnect();
     return false;
   }
 
   client_connected = true;
-  Serial.println("[BLE Client] -> KET NOI BLUETOOTH THANH CONG! Co the gui lenh dieu khien Relay.");
+  Serial.println("[BLE Client] -> BLUETOOTH CONNECTED! Ready to send relay commands.");
   return true;
 }
 
 bool bleSendRelayCommand(const char* cmd) {
   if (client_connected && pRemoteChar != nullptr) {
-    Serial.printf("[BLE Client] Dang ban lenh qua Bluetooth -> '%s'\n", cmd);
+    Serial.printf("[BLE Client] Sending BLE command -> '%s'\n", cmd);
     pRemoteChar->writeValue(cmd);
     return true;
   }
@@ -150,7 +150,7 @@ bool isBleConnected() {
 void ble_hub_client_task(void *pvParameters) {
   vTaskDelay(pdMS_TO_TICKS(1000));
   Serial.println("\n=======================================================");
-  Serial.println("  [BLE CLIENT] KHOI DONG QUET BLUETOOTH TREN YOLO:UNO  ");
+  Serial.println("  [BLE CLIENT] STARTING BLUETOOTH SCAN ON YOLO:UNO     ");
   Serial.println("=======================================================");
 
   BLEDevice::init("YoloUNO_Central_Hub");
@@ -172,7 +172,7 @@ void ble_hub_client_task(void *pvParameters) {
 
     // Neu chua ket noi duoc, dinh ky quet lai moi 6 giay
     if (!client_connected) {
-      Serial.println("[BLE Client] Dang quet tim bo Relay qua Bluetooth...");
+      Serial.println("[BLE Client] Scanning for Relay node over Bluetooth...");
       pScan->start(5, false);
       vTaskDelay(pdMS_TO_TICKS(6000));
       continue;

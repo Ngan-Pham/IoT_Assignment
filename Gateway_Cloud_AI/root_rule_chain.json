@@ -185,24 +185,6 @@
         }
       },
       {
-        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
-        "name": "Script (TBEL/JS)",
-        "debugSettings": null,
-        "singletonMode": false,
-        "queueName": null,
-        "configurationVersion": 0,
-        "configuration": {
-          "scriptLang": "TBEL",
-          "jsScript": "return msg.temperature > 20;",
-          "tbelScript": "return msg.temp_predicted > 33.0 || msg.vpd_predicted > 1.5;"
-        },
-        "additionalInfo": {
-          "description": "",
-          "layoutX": 1270,
-          "layoutY": 270
-        }
-      },
-      {
         "type": "org.thingsboard.rule.engine.rpc.TbSendRPCRequestNode",
         "name": "RPC Call Request",
         "debugSettings": null,
@@ -214,89 +196,156 @@
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1785,
-          "layoutY": 177
+          "layoutX": 1850,
+          "layoutY": 280
         }
       },
       {
-        "type": "org.thingsboard.rule.engine.transform.TbTransformMsgNode",
-        "name": "Script",
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Rule 1: Fan (Heat/VPD/HighHum)",
         "debugSettings": null,
         "singletonMode": false,
         "queueName": null,
         "configurationVersion": 0,
         "configuration": {
-          "scriptLang": "JS",
+          "scriptLang": "TBEL",
+          "jsScript": "return msg.temp_predicted > 30.0 || msg.vpd_predicted > 1.5 || msg.hum_predicted > 80.0;",
+          "tbelScript": "return msg.temp_predicted > 30.0 || msg.vpd_predicted > 1.5 || msg.hum_predicted > 80.0;"
+        },
+        "additionalInfo": {
+          "description": "",
+          "layoutX": 1270,
+          "layoutY": 120
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.transform.TbTransformMsgNode",
+        "name": "Set Relay: fan ON",
+        "debugSettings": null,
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "TBEL",
           "jsScript": "return {\r\n    msg: {\r\n        method: \"setRelay\",\r\n        params: {\r\n            device: \"fan\",\r\n            state: true\r\n        }\r\n    },\r\n    metadata: metadata,\r\n    msgType: \"RPC_CALL_FROM_SERVER\"\r\n};",
           "tbelScript": "return {\r\n    msg: {\r\n        method: \"setRelay\",\r\n        params: {\r\n            device: \"fan\",\r\n            state: true\r\n        }\r\n    },\r\n    metadata: metadata,\r\n    msgType: \"RPC_CALL_FROM_SERVER\"\r\n};"
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1527,
-          "layoutY": 174
+          "layoutX": 1550,
+          "layoutY": 120
         }
       },
       {
-        "type": "org.thingsboard.rule.engine.transform.TbTransformMsgNode",
-        "name": "Script",
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Rule 2: Vent (Heat/Humid)",
         "debugSettings": null,
         "singletonMode": false,
         "queueName": null,
         "configurationVersion": 0,
         "configuration": {
-          "scriptLang": "JS",
-          "jsScript": "var text = \"GREENHOUSE MICROCLIMATE ALERT!\\n\" +\r\n           \"Current Temp: \" + msg.temperature + \"°C\\n\" +\r\n           \"1h Forecast Temp: \" + msg.temp_predicted + \"°C\\n\" +\r\n           \"Forecasted VPD: \" + msg.vpd_predicted + \" kPa\\n\" +\r\n           \"⚙ction: Pre-cooling circulation fan & misting system turned ON!\";\r\n\r\nreturn {\r\n    msg: {\r\n        chat_id: \"8443165542\",\r\n        text: text\r\n    },\r\n    metadata: metadata,\r\n    msgType: msgType\r\n};",
-          "tbelScript": "return {msg: msg, metadata: metadata, msgType: msgType};"
+          "scriptLang": "TBEL",
+          "jsScript": "return msg.temp_predicted > 31.0 || msg.hum_predicted > 78.0;",
+          "tbelScript": "return msg.temp_predicted > 31.0 || msg.hum_predicted > 78.0;"
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1528,
-          "layoutY": 354
+          "layoutX": 1270,
+          "layoutY": 220
         }
       },
       {
-        "type": "org.thingsboard.rule.engine.rest.TbRestApiCallNode",
-        "name": "Rest API Call",
+        "type": "org.thingsboard.rule.engine.transform.TbTransformMsgNode",
+        "name": "Set Relay: vent ON",
         "debugSettings": null,
         "singletonMode": false,
         "queueName": null,
-        "configurationVersion": 3,
+        "configurationVersion": 0,
         "configuration": {
-          "restEndpointUrlPattern": "https://api.telegram.org/bot9040510712:AAEP6JjGpbDF7CgEooW0bunhGnszS9EGqv4/getUpdates",
-          "requestMethod": "POST",
-          "useSimpleClientHttpFactory": false,
-          "parseToPlainText": false,
-          "ignoreRequestBody": false,
-          "enableProxy": false,
-          "useSystemProxyProperties": false,
-          "proxyScheme": null,
-          "proxyHost": null,
-          "proxyPort": 0,
-          "proxyUser": null,
-          "proxyPassword": null,
-          "readTimeoutMs": 0,
-          "maxParallelRequestsCount": 0,
-          "headers": {
-            "Content-Type": "application/json"
-          },
-          "credentials": {
-            "type": "anonymous"
-          },
-          "maxInMemoryBufferSizeInKb": 256
+          "scriptLang": "TBEL",
+          "jsScript": "return {\r\n    msg: {\r\n        method: \"setRelay\",\r\n        params: {\r\n            device: \"vent\",\r\n            state: true\r\n        }\r\n    },\r\n    metadata: metadata,\r\n    msgType: \"RPC_CALL_FROM_SERVER\"\r\n};",
+          "tbelScript": "return {\r\n    msg: {\r\n        method: \"setRelay\",\r\n        params: {\r\n            device: \"vent\",\r\n            state: true\r\n        }\r\n    },\r\n    metadata: metadata,\r\n    msgType: \"RPC_CALL_FROM_SERVER\"\r\n};"
         },
         "additionalInfo": {
           "description": "",
-          "layoutX": 1787,
-          "layoutY": 354
+          "layoutX": 1550,
+          "layoutY": 220
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Rule 3: Shade (Intense Sun/Heat)",
+        "debugSettings": null,
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "TBEL",
+          "jsScript": "return msg.light_state == \"Intense_Sun\" || msg.light_predicted == \"Intense_Sun\" || msg.temp_predicted > 32.0;",
+          "tbelScript": "return msg.light_state == \"Intense_Sun\" || msg.light_predicted == \"Intense_Sun\" || msg.temp_predicted > 32.0;"
+        },
+        "additionalInfo": {
+          "description": "",
+          "layoutX": 1270,
+          "layoutY": 320
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.transform.TbTransformMsgNode",
+        "name": "Set Relay: shade ON",
+        "debugSettings": null,
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "TBEL",
+          "jsScript": "return {\r\n    msg: {\r\n        method: \"setRelay\",\r\n        params: {\r\n            device: \"shade\",\r\n            state: true\r\n        }\r\n    },\r\n    metadata: metadata,\r\n    msgType: \"RPC_CALL_FROM_SERVER\"\r\n};",
+          "tbelScript": "return {\r\n    msg: {\r\n        method: \"setRelay\",\r\n        params: {\r\n            device: \"shade\",\r\n            state: true\r\n        }\r\n    },\r\n    metadata: metadata,\r\n    msgType: \"RPC_CALL_FROM_SERVER\"\r\n};"
+        },
+        "additionalInfo": {
+          "description": "",
+          "layoutX": 1550,
+          "layoutY": 320
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.filter.TbJsFilterNode",
+        "name": "Rule 4: Mist (High VPD/Dry)",
+        "debugSettings": null,
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "TBEL",
+          "jsScript": "return msg.vpd_predicted > 1.5 || msg.hum_predicted < 50.0;",
+          "tbelScript": "return msg.vpd_predicted > 1.5 || msg.hum_predicted < 50.0;"
+        },
+        "additionalInfo": {
+          "description": "",
+          "layoutX": 1270,
+          "layoutY": 420
+        }
+      },
+      {
+        "type": "org.thingsboard.rule.engine.transform.TbTransformMsgNode",
+        "name": "Set Relay: mist ON",
+        "debugSettings": null,
+        "singletonMode": false,
+        "queueName": null,
+        "configurationVersion": 0,
+        "configuration": {
+          "scriptLang": "TBEL",
+          "jsScript": "return {\r\n    msg: {\r\n        method: \"setRelay\",\r\n        params: {\r\n            device: \"mist\",\r\n            state: true\r\n        }\r\n    },\r\n    metadata: metadata,\r\n    msgType: \"RPC_CALL_FROM_SERVER\"\r\n};",
+          "tbelScript": "return {\r\n    msg: {\r\n        method: \"setRelay\",\r\n        params: {\r\n            device: \"mist\",\r\n            state: true\r\n        }\r\n    },\r\n    metadata: metadata,\r\n    msgType: \"RPC_CALL_FROM_SERVER\"\r\n};"
+        },
+        "additionalInfo": {
+          "description": "",
+          "layoutX": 1550,
+          "layoutY": 420
         }
       }
     ],
     "connections": [
-      {
-        "fromIndex": 0,
-        "toIndex": 10,
-        "type": "Success"
-      },
       {
         "fromIndex": 2,
         "toIndex": 0,
@@ -353,23 +402,63 @@
         "type": "Success"
       },
       {
-        "fromIndex": 10,
+        "fromIndex": 0,
+        "toIndex": 11,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 11,
         "toIndex": 12,
         "type": "True"
       },
       {
-        "fromIndex": 10,
-        "toIndex": 13,
-        "type": "True"
+        "fromIndex": 12,
+        "toIndex": 10,
+        "type": "Success"
       },
       {
-        "fromIndex": 12,
-        "toIndex": 11,
+        "fromIndex": 0,
+        "toIndex": 13,
         "type": "Success"
       },
       {
         "fromIndex": 13,
         "toIndex": 14,
+        "type": "True"
+      },
+      {
+        "fromIndex": 14,
+        "toIndex": 10,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 0,
+        "toIndex": 15,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 15,
+        "toIndex": 16,
+        "type": "True"
+      },
+      {
+        "fromIndex": 16,
+        "toIndex": 10,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 0,
+        "toIndex": 17,
+        "type": "Success"
+      },
+      {
+        "fromIndex": 17,
+        "toIndex": 18,
+        "type": "True"
+      },
+      {
+        "fromIndex": 18,
+        "toIndex": 10,
         "type": "Success"
       }
     ],
