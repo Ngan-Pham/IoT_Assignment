@@ -19,7 +19,7 @@ void initRelays() {
     glob_relay_states[i] = false;
   }
   glob_relay_state = false;
-  Serial.println("[Relay] Da khoi tao xong 4 kenh Relay tren GPIO 4, 5, 6, 7 (Trang thai mac dinh: TAT).");
+  Serial.println("[Relay] Initialized 4 relay channels on GPIO 4, 5, 6, 7 (Default: OFF).");
 }
 
 void setRelay(uint8_t index, bool state) {
@@ -32,7 +32,7 @@ void setRelay(uint8_t index, bool state) {
     glob_relay_state = state;
   }
 
-  Serial.printf("[Relay] Relay %d (GPIO %d) -> %s\n", index + 1, RELAY_PINS[index], state ? "BAT (ON)" : "TAT (OFF)");
+  Serial.printf("[Relay] Relay %d (GPIO %d) -> %s\n", index + 1, RELAY_PINS[index], state ? "ON" : "OFF");
 }
 
 void toggleRelay(uint8_t index) {

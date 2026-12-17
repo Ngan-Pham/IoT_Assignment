@@ -349,15 +349,15 @@ static void handleRelay() {
 }
 
 void web_server_task(void *pvParameters) {
-  Serial.println("[Web Server] Dang khoi tao Access Point...");
+  Serial.println("[Web Server] Starting Access Point...");
   // Bật WIFI_AP_STA trên Channel 1 để Web Server AP chạy song song với ESP-NOW
   WiFi.mode(WIFI_AP_STA);
   WiFi.softAP(ap_ssid, ap_pass, 1);
 
   IPAddress IP = WiFi.softAPIP();
-  Serial.print("[Web Server] Access Point da bat! SSID: ");
+  Serial.print("[Web Server] Access Point started! SSID: ");
   Serial.println(ap_ssid);
-  Serial.print("[Web Server] Dia chi truy cap Web: http://");
+  Serial.print("[Web Server] Web UI URL: http://");
   Serial.println(IP);
 
   server.on("/", HTTP_GET, handleRoot);
@@ -365,7 +365,7 @@ void web_server_task(void *pvParameters) {
   server.on("/relay", HTTP_GET, handleRelay);
 
   server.begin();
-  Serial.println("[Web Server] Greenhouse Gateway UI san sang tai cong 80!");
+  Serial.println("[Web Server] Greenhouse Gateway UI ready on port 80!");
 
   while (1) {
     server.handleClient();

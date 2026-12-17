@@ -185,11 +185,19 @@ void ota_task(void *pvParameters) {
     Serial.printf("[OTA] CoreIOT OTA Task started (%s v%s)\n",
                   CURRENT_FW_TITLE, CURRENT_FW_VERSION);
 
+    unsigned long lastHeartbeat = 0;
     while (1) {
         ensureWifiAndMqtt();
         if (otaMqtt.connected()) {
             otaMqtt.loop();
         }
-        vTaskDelay(pdMS_TO_TICKS(otaInProgress ? 20 : 2000));
+        if (!otaInProgress && millis() - lastHeartbeat >= 5000) {
+            lastHeartbeat = millis();
+            Serial.printf("[OTA] Heartbeat | WiFi=%s | MQTT=%s | FW=%s v%s\n",
+                          WiFi.status() == WL_CONNECTED ? "OK" : "OFF",
+                          otaMqtt.connected() ? "CONNECTED" : "OFF",
+                          CURRENT_FW_TITLE, CURRENT_FW_VERSION);
+        }
+        vTaskDelay(pdMS_TO_TICKS(otaInProgress ? 20 : 500));
     }
 }

@@ -12,10 +12,11 @@
 // ============================================================================
 // CHỌN MẠCH NẠP CODE (TỰ ĐỘNG THEO ENV TRONG platformio.ini)
 // - Chọn env [yolo_uno]       -> tự bật TARGET_BOARD_YOLO_UNO
+// - Chọn env [yolo_uno_ota]   -> tự bật TARGET_BOARD_YOLO_UNO_OTA (chế độ OTA)
 // - Chọn env [esp32-c3-relay] -> tự bật TARGET_BOARD_RELAY_4CH
 // - Chọn env [esp32-relay]    -> tự bật TARGET_BOARD_RELAY_4CH
 // ============================================================================
-#if !defined(TARGET_BOARD_YOLO_UNO) && !defined(TARGET_BOARD_RELAY_4CH)
+#if !defined(TARGET_BOARD_YOLO_UNO) && !defined(TARGET_BOARD_YOLO_UNO_OTA) && !defined(TARGET_BOARD_RELAY_4CH)
   #define TARGET_BOARD_YOLO_UNO
 #endif
 
@@ -26,10 +27,13 @@
   #define RUN_TEMP_HUMI_SENSOR      // Đọc cảm biến nhiệt ẩm DHT20 (I2C GPIO 11, 12)
   #define RUN_TINYML_CLASSIFIER     // Suy luận TinyML phân loại trạng thái vi khí hậu (T04, T05)
   #define RUN_BLE_HUB_CLIENT        // Quét & gửi lệnh điều khiển qua BLE sang bo Relay (T03)
-  // #define RUN_WEB_SERVER            // Phát Wi-Fi AP & Web Greenhouse Gateway tại 192.168.4.1 (T07)
+  #define RUN_WEB_SERVER            // Phát Wi-Fi AP & Web Greenhouse Gateway tại 192.168.4.1 (T07)
   #define RUN_SERIAL_GATEWAY        // Gửi JSON qua USB Serial cho gateway.py lên CoreIOT & nhận RPC (T08)
   #define RUN_ESPNOW_SENDER         // Gửi đồng bộ trạng thái & lệnh ESP-NOW sang bo Relay song song BLE/Web (T06)
-  // #define RUN_OTA_UPDATE         // Bật khi nạp riêng cho YoloUNO #5 để nhận OTA từ CoreIOT (T14)
+#endif
+
+#ifdef TARGET_BOARD_YOLO_UNO_OTA
+  #define RUN_OTA_UPDATE            // Bật tự động khi chọn env [yolo_uno_ota] (T14)
 #endif
 
 // ============================================================================
@@ -67,9 +71,10 @@ void neo_blinky(void *pvParameters) {
 
 void setup() {
   Serial.begin(115200);
-  delay(1000);
+  while (!Serial && millis() < 2500);
+  delay(500);
   Serial.println("\n=======================================================");
-  Serial.println("     HỆ THỐNG VI KHÍ HẬU NHÀ KÍNH THÔNG MINH IOT       ");
+  Serial.println("      SMART GREENHOUSE MICROCLIMATE IOT SYSTEM         ");
   Serial.println("=======================================================");
 
   // Khởi tạo an toàn 4 chân Relay (GPIO 4, 5, 6, 7)
